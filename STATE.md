@@ -16,9 +16,9 @@ Copy-paste workflow: `prompts/README.md`, `prompts/MASTER-PROMPT.md`, and
 | Wave | Agent | Slice | Status | Branch / commit | Report | Gate | Gate evidence |
 |---|---|---|---|---|---|---|---|
 | W0 | A0 | Bootstrap, model, bundle verify, fixtures | PASS | `agent/A0-bootstrap` / `48c2433`, report `c48f8c3` | `reports/A0.md` | G0 | `uv sync --dev`; `uv run pytest -q` (42 passed, 1 symlink skip); `uv run ruff check .` (passed); `uv run mypy src` (passed); `uv run lacuna version` (`lacuna 0.1.0`); clean verify exit 0; tampered verify exit 3 with `hash_mismatch` |
-| W1 | A1 | Ingest parsers | TODO | — | `reports/A1.md` | — | — |
-| W1 | A2 | Analysis engine, catalog, findings | TODO | — | `reports/A2.md` | — | — |
-| W1 | A4 | PowerShell collector | TODO | — | `reports/A4.md` | — | — |
+| W1 | A1 | Ingest parsers | PASS | `agent/A1-ingest` / `b38f70b9`, merged to master | `reports/A1.md` | G1 | `uv run pytest tests/unit/ingest tests/unit/analyze -q` (9 passed); `uv run pytest tests/collector -q` (2 passed); clean fixture verify exit 0; full suite `53 passed, 1 skipped` |
+| W1 | A2 | Analysis engine, catalog, findings | PASS | `agent/A2-analysis` / `5a984f4`, merged to master | `reports/A2.md` | G1 | Same integrated G1 evidence; A2 scoped tests 2 passed |
+| W1 | A4 | PowerShell collector | PASS | `agent/A4-collector` / `952ee7c`, merged to master | `reports/A4.md` | G1 | `uv run pytest tests/collector -q` (2 passed); PowerShell 5.1 dry-run/smoke verification passed |
 | W2 | A3 | CLI, JSON/MD/HTML reports | TODO | — | `reports/A3.md` | — | — |
 | W3 | A5 | Security, performance, golden tests | TODO | — | `reports/A5.md` | — | — |
 | W4 | A6 | Release surface | TODO | — | `reports/A6.md` | — | — |
