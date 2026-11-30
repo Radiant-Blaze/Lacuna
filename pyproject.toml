@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lacuna-dfir"
+version = "0.1.0"
+description = "Evidence trust analysis for Windows DFIR bundles"
+requires-python = ">=3.11"
+dependencies = [
+  "defusedxml>=0.7,<1",
+  "PyYAML>=6,<7",
+  "Jinja2>=3.1,<4",
+]
+
+[dependency-groups]
+dev = [
+  "pytest",
+  "pytest-cov",
+  "hypothesis",
+  "jsonschema",
+  "ruff",
+  "mypy",
+  "types-PyYAML",
+]
+
+[project.scripts]
+lacuna = "lacuna.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lacuna"]
+
+[tool.hatch.build]
+include = [
+  "src/lacuna/**/*.py",
+  "src/lacuna/catalog/*.yaml",
+  "src/lacuna/report/templates/*.j2",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --import-mode=importlib"
+pythonpath = ["tests"]
+markers = [
+  "windows: requires Windows",
+  "slow: takes longer than the default test suite",
+  "security: adversarial input coverage",
+  "perf: performance measurement",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+disallow_untyped_defs = true
+warn_return_any = true
+no_implicit_optional = true
+check_untyped_defs = true
+exclude = ["tests"]

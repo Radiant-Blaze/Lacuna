@@ -1,0 +1,139 @@
+{
+  "bundle_id": "clean-minimal-synthetic",
+  "collection": {
+    "commands": [],
+    "elevated": true,
+    "missing": [],
+    "notes": null
+  },
+  "created_utc": "2026-11-30T12:00:00Z",
+  "host": {
+    "architecture": "AMD64",
+    "build": "22631.4460",
+    "name": "WS-01",
+    "os_name": "Windows 11 Pro",
+    "os_version": "10.0.22631",
+    "timezone": "UTC"
+  },
+  "schema": "lacuna.bundle/1",
+  "sources": [
+    {
+      "channel": null,
+      "collected_utc": "2026-11-30T12:00:00Z",
+      "id": "auditpol",
+      "kind": "auditpol_csv",
+      "metadata": {},
+      "origin": "synthetic auditpol_csv fixture",
+      "path": "sources/auditpol.csv",
+      "sha256": "84fd673fb84bc0fcfe6b24a112e3d0854a44a6f153b089289e6125a951ebe78e",
+      "size": 239
+    },
+    {
+      "channel": null,
+      "collected_utc": "2026-11-30T12:00:00Z",
+      "id": "channels",
+      "kind": "channels_json",
+      "metadata": {},
+      "origin": "synthetic channels_json fixture",
+      "path": "sources/channels.json",
+      "sha256": "56cd5b16596904a002eba80c8eb380928822f1f7779c1d1af8b36213ac059e7f",
+      "size": 1033
+    },
+    {
+      "channel": "Microsoft-Windows-PowerShell/Operational",
+      "collected_utc": "2026-11-30T12:00:00Z",
+      "id": "evtx-powershell",
+      "kind": "evtx_xml",
+      "metadata": {},
+      "origin": "synthetic evtx_xml fixture",
+      "path": "sources/evtx-powershell.xml",
+      "sha256": "d6657205d8d8402f24e304319daa57c2dacc4f3ae7f554cf4dbb02be1b9689ce",
+      "size": 387
+    },
+    {
+      "channel": "Security",
+      "collected_utc": "2026-11-30T12:00:00Z",
+      "id": "evtx-security",
+      "kind": "evtx_xml",
+      "metadata": {},
+      "origin": "synthetic evtx_xml fixture",
+      "path": "sources/evtx-security.xml",
+      "sha256": "ec870e97a9c159169e4d5f4728a6ca28fb8405f9c086e81d674a31d2fe71dc77",
+      "size": 355
+    },
+    {
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "collected_utc": "2026-11-30T12:00:00Z",
+      "id": "evtx-sysmon",
+      "kind": "evtx_xml",
+      "metadata": {},
+      "origin": "synthetic evtx_xml fixture",
+      "path": "sources/evtx-sysmon.xml",
+      "sha256": "9df1917a41f6665d4583115a545aeeacf27b1ea086ddd83264da45a2b3e168b2",
+      "size": 380
+    },
+    {
+      "channel": "System",
+      "collected_utc": "2026-11-30T12:00:00Z",
+      "id": "evtx-system",
+      "kind": "evtx_xml",
+      "metadata": {},
+      "origin": "synthetic evtx_xml fixture",
+      "path": "sources/evtx-system.xml",
+      "sha256": "af69f9e14bef05222d60589be9ce3e96ada4cc173b892bcfd484cc920c34328b",
+      "size": 353
+    },
+    {
+      "channel": null,
+      "collected_utc": "2026-11-30T12:00:00Z",
+      "id": "host",
+      "kind": "host_json",
+      "metadata": {},
+      "origin": "synthetic host_json fixture",
+      "path": "sources/host.json",
+      "sha256": "5f0e110dd889aa0869bffbc396b61b7359f774889dfd22391430518449d87b49",
+      "size": 871
+    },
+    {
+      "channel": null,
+      "collected_utc": "2026-11-30T12:00:00Z",
+      "id": "interop-events",
+      "kind": "jsonl_events",
+      "metadata": {},
+      "origin": "synthetic jsonl_events fixture",
+      "path": "sources/interop-events.jsonl",
+      "sha256": "68b6c84d431bddbc59aa4678cc66ae2effe66e8ac7a12c04395f818821ec7af9",
+      "size": 193
+    },
+    {
+      "channel": null,
+      "collected_utc": "2026-11-30T12:00:00Z",
+      "id": "prefetch",
+      "kind": "file_listing_json",
+      "metadata": {},
+      "origin": "synthetic file_listing_json fixture",
+      "path": "sources/prefetch.json",
+      "sha256": "17d79ce9647a6eee8dd59a63b196a2d469cf1b7b80d77858cc3236a28b8d7e51",
+      "size": 401
+    },
+    {
+      "channel": null,
+      "collected_utc": "2026-11-30T12:00:00Z",
+      "id": "registry",
+      "kind": "reg_text",
+      "metadata": {},
+      "origin": "synthetic reg_text fixture",
+      "path": "sources/registry.reg",
+      "sha256": "936cb554a30cfbf27f2cec2a165e940261e22dcd429ed4784a4717fb60d58267",
+      "size": 37
+    }
+  ],
+  "tool": {
+    "name": "lacuna-test-builder",
+    "version": "0.1.0"
+  },
+  "window": {
+    "end_utc": "2026-11-30T00:00:00Z",
+    "start_utc": "2026-11-23T00:00:00Z"
+  }
+}
