@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Events>
+<Event><System><Provider Name="Microsoft-Windows-Test" /><EventID>4688</EventID><TimeCreated SystemTime="2026-11-30T01:59:00Z" /><Channel>Security</Channel><Computer>WS-01</Computer><EventRecordID>1</EventRecordID></System><EventData><Data Name="TargetUserName">analyst</Data></EventData></Event>
+<Event><System><Provider Name="Microsoft-Windows-Test" /><EventID>1102</EventID><TimeCreated SystemTime="2026-11-30T02:11:00Z" /><Channel>Security</Channel><Computer>WS-01</Computer><EventRecordID>2</EventRecordID></System><EventData><Data Name="TargetUserName">analyst</Data></EventData></Event>
+</Events>

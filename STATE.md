@@ -15,7 +15,7 @@ Copy-paste workflow: `prompts/README.md`, `prompts/MASTER-PROMPT.md`, and
 
 | Wave | Agent | Slice | Status | Branch / commit | Report | Gate | Gate evidence |
 |---|---|---|---|---|---|---|---|
-| W0 | A0 | Bootstrap, model, bundle verify, fixtures | TODO | — | `reports/A0.md` | — | — |
+| W0 | A0 | Bootstrap, model, bundle verify, fixtures | PASS | `agent/A0-bootstrap` / `48c2433`, report `c48f8c3` | `reports/A0.md` | G0 | `uv sync --dev`; `uv run pytest -q` (42 passed, 1 symlink skip); `uv run ruff check .` (passed); `uv run mypy src` (passed); `uv run lacuna version` (`lacuna 0.1.0`); clean verify exit 0; tampered verify exit 3 with `hash_mismatch` |
 | W1 | A1 | Ingest parsers | TODO | — | `reports/A1.md` | — | — |
 | W1 | A2 | Analysis engine, catalog, findings | TODO | — | `reports/A2.md` | — | — |
 | W1 | A4 | PowerShell collector | TODO | — | `reports/A4.md` | — | — |
