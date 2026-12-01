@@ -79,8 +79,21 @@ foreach ($channelName in $Channels.Split(",")) {
 if ($channelList.Count -eq 0) { Write-Error "At least one channel is required."; exit 2 }
 
 $resolvedOutput = [System.IO.Path]::GetFullPath($OutputDir)
+if (Test-Path -LiteralPath $resolvedOutput) {
+    $outputItem = Get-Item -LiteralPath $resolvedOutput -Force
+    if (($outputItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        Write-Error "Refusing to use an output directory that is a reparse point."; exit 2
+    }
+}
 if (Test-Path -LiteralPath (Join-Path $resolvedOutput "manifest.json")) {
     Write-Error "Refusing to overwrite an existing manifest.json."; exit 2
+}
+$sourcesCandidate = Join-Path $resolvedOutput "sources"
+if (Test-Path -LiteralPath $sourcesCandidate) {
+    $sourcesItem = Get-Item -LiteralPath $sourcesCandidate -Force
+    if (($sourcesItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        Write-Error "Refusing to use a sources directory that is a reparse point."; exit 2
+    }
 }
 if ($DryRun) {
     Write-Output "Collector plan (dry run)"
