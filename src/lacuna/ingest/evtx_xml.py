@@ -1,3 +1,4 @@
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -45,12 +46,12 @@ class EvtxXmlParser:
 
     def parse(self, source: SourceRef, path: Path, ctx: ParseContext) -> ParseResult:
         result = ParseResult()
-        read_source_bytes(path, ctx.limits)
+        data = read_source_bytes(path, ctx.limits)
         ordinal = 0
         event_limit_warned = False
         field_limit_warned = False
         try:
-            for event_type, element in iterparse(path, limits=ctx.limits):
+            for event_type, element in iterparse(BytesIO(data), limits=ctx.limits):
                 if event_type != "end" or _local_name(element.tag) != "Event":
                     continue
                 ordinal += 1
