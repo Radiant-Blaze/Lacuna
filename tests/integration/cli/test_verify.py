@@ -19,9 +19,7 @@ def test_verify_clean_text_and_json_output(clean_bundle: Path, capsys) -> None:
     assert document["issues"] == []
 
 
-def test_verify_tampered_bundle_exits_three_with_hash_mismatch(
-    tmp_path: Path, capsys
-) -> None:
+def test_verify_tampered_bundle_exits_three_with_hash_mismatch(tmp_path: Path, capsys) -> None:
     builder = BundleBuilder(tmp_path / "tampered")
     builder.add_raw_source("source", "jsonl_events", "sources/source.jsonl", b"{}\n")
     builder.write()

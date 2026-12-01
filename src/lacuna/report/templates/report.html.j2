@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lacuna evidence trust assessment — {{ host_name }}</title>
+  <style>
+    body { background: #fff; color: #111; font-family: Arial, sans-serif; line-height: 1.45; margin: 2rem auto; max-width: 1100px; padding: 0 1rem; }
+    h1, h2, h3 { line-height: 1.2; }
+    table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+    caption { text-align: left; font-weight: bold; margin-bottom: .35rem; }
+    th, td { border: 1px solid #777; padding: .45rem; text-align: left; vertical-align: top; }
+    th { background: #eee; }
+    .finding { border-left: .35rem solid #777; margin: 1rem 0; padding: .2rem 1rem; page-break-inside: avoid; }
+    .critical { border-left-color: #b00020; }
+    .high { border-left-color: #d35400; }
+    .medium { border-left-color: #b8860b; }
+    .low, .info { border-left-color: #555; }
+    @media print { body { margin: 0; max-width: none; } .finding { box-shadow: none; } }
+  </style>
+</head>
+<body>
+  <h1>Lacuna evidence trust assessment — {{ host_name }}</h1>
+
+  <h2>Bundle metadata</h2>
+  <dl>
+    <dt>Bundle ID</dt><dd>{{ report.bundle_id }}</dd>
+    <dt>Manifest SHA-256</dt><dd>{{ report.manifest_sha256 }}</dd>
+    <dt>Window</dt><dd>{{ window_text }}</dd>
+    <dt>Verified</dt><dd>{{ "yes" if report.bundle_verified else "no" }}</dd>
+  </dl>
+
+  <h2>Summary</h2>
+  <p>Source states:
+    trusted {{ sources_by_state.trusted }},
+    degraded {{ sources_by_state.degraded }},
+    suppressed {{ sources_by_state.suppressed }},
+    unavailable {{ sources_by_state.unavailable }}
+  </p>
+  <p>Findings:
+    critical {{ findings_by_severity.critical }},
+    high {{ findings_by_severity.high }},
+    medium {{ findings_by_severity.medium }},
+    low {{ findings_by_severity.low }},
+    info {{ findings_by_severity.info }}
+  </p>
+  {% if report.summary.top_judgments %}
+  <ol>
+  {% for judgment in report.summary.top_judgments %}
+    <li>{{ judgment }}</li>
+  {% endfor %}
+  </ol>
+  {% else %}
+  <p><strong>No trust findings were produced.</strong></p>
+  <p>This report does not establish that the host is clean.</p>
+  {% endif %}
+  {% if report.summary.blind_capabilities %}
+  <p><strong>Blind capabilities:</strong> {{ report.summary.blind_capabilities | join(", ") }}</p>
+  {% endif %}
+
+  <h2>Findings</h2>
+  {% if not report.findings %}
+  <p>No trust findings were produced.</p>
+  {% endif %}
+  {% for finding in report.findings %}
+  <section class="finding {{ finding.severity.value }}">
+    <h3>{{ finding.instance_id }} — {{ finding.title }}</h3>
+    <p><strong>Severity:</strong> {{ finding.severity.value }} |
+       <strong>Confidence:</strong> {{ finding.confidence.value }}</p>
+    <p><strong>Summary:</strong> {{ finding.summary }}</p>
+    <p><strong>Why it matters:</strong> {{ finding.why_it_matters }}</p>
+    <table>
+      <caption>Evidence for {{ finding.instance_id }}</caption>
+      <thead><tr>
+        <th scope="col">Kind</th><th scope="col">Source</th><th scope="col">Reference</th>
+        <th scope="col">Time</th><th scope="col">Label</th><th scope="col">Excerpt</th>
+      </tr></thead>
+      <tbody>
+      {% for ref in finding.evidence %}
+        <tr>
+          <td>{{ ref.kind }}</td>
+          <td>{{ ref.source_id or "" }}</td>
+          <td>{{ ref.ref }}</td>
+          <td>{{ format_utc(ref.timestamp_utc) if ref.timestamp_utc else "" }}</td>
+          <td>{{ ref.label }}</td>
+          <td>{{ excerpt(ref.excerpt, 300) if ref.excerpt else "" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p><strong>Alternatives</strong></p>
+    <ul>{% for alternative in finding.alternatives %}<li>{{ alternative }}</li>{% endfor %}</ul>
+    <p><strong>Recommendations</strong></p>
+    <ul>{% for recommendation in finding.recommendations %}<li>{{ recommendation }}</li>{% endfor %}</ul>
+    {% if finding.attack %}<p><strong>ATT&amp;CK:</strong> {{ finding.attack | join(", ") }}</p>{% endif %}
+  </section>
+  {% endfor %}
+
+  <h2>Source inventory</h2>
+  <table>
+    <caption>Source trust inventory</caption>
+    <thead><tr>
+      <th scope="col">Source</th><th scope="col">Kind</th><th scope="col">Channel</th>
+      <th scope="col">State</th><th scope="col">Reasons</th><th scope="col">Events</th>
+      <th scope="col">First</th><th scope="col">Last</th><th scope="col">Parse errors</th>
+    </tr></thead>
+    <tbody>
+    {% for source in report.sources %}
+      <tr>
+        <td>{{ source.source_id }}</td><td>{{ source.kind }}</td><td>{{ source.channel or "" }}</td>
+        <td>{{ source.state }}</td><td>{{ source.reasons | join("; ") }}</td><td>{{ source.events }}</td>
+        <td>{{ format_utc(source.first_utc) if source.first_utc else "" }}</td>
+        <td>{{ format_utc(source.last_utc) if source.last_utc else "" }}</td>
+        <td>{{ source.parse_errors }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Expectations</h2>
+  <table>
+    <caption>Expectation results</caption>
+    <thead><tr><th scope="col">ID</th><th scope="col">Status</th><th scope="col">Expected</th><th scope="col">Found</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+    {% for result in report.expectations %}
+      <tr><td>{{ result.id }}</td><td>{{ result.status }}</td><td>{{ result.expected }}</td><td>{{ result.found }}</td><td>{{ result.reason }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Coverage</h2>
+  <table>
+    <caption>Capability coverage</caption>
+    <thead><tr><th scope="col">Capability</th><th scope="col">State</th><th scope="col">Sources</th><th scope="col">Limits</th></tr></thead>
+    <tbody>
+    {% for item in report.coverage %}
+      <tr><td>{{ item.capability }}</td><td>{{ item.state }}</td><td>{{ item.sources | join("; ") }}</td><td>{{ item.limits | join("; ") }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Method and limitations</h2>
+  <p>Tool: lacuna {{ report.tool_version }}</p>
+  <p>Catalog: {{ report.method.catalog_version }} (SHA-256 {{ report.method.catalog_sha256 }})</p>
+  <ul>
+  {% for limitation in report.method.limitations %}<li>{{ limitation }}</li>{% endfor %}
+  </ul>
+
+  <h2>Reproduction</h2>
+  <pre>lacuna analyze &lt;bundle&gt; -o out --now {{ format_utc(report.generated_utc) }}</pre>
+</body>
+</html>
