@@ -6,6 +6,8 @@ build-backend = "hatchling.build"
 name = "lacuna-dfir"
 version = "0.1.0"
 description = "Evidence trust analysis for Windows DFIR bundles"
+readme = "README.md"
+license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
   "defusedxml>=0.7,<1",
@@ -30,8 +32,12 @@ lacuna = "lacuna.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/lacuna"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"collector/LacunaCollect.ps1" = "lacuna/collector/LacunaCollect.ps1"
+
 [tool.hatch.build]
 include = [
+  "collector/LacunaCollect.ps1",
   "src/lacuna/**/*.py",
   "src/lacuna/catalog/*.yaml",
   "src/lacuna/report/templates/*.j2",
