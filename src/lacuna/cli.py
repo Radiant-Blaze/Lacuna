@@ -48,6 +48,29 @@ def _usage_error(message: str) -> int:
     return EXIT_USAGE
 
 
+def _command_parser(
+    commands: argparse._SubParsersAction,
+    name: str,
+    short_help: str,
+    behavior: str,
+    example: str,
+) -> argparse.ArgumentParser:
+    details = (
+        f"{behavior}\n\n"
+        f"Example:\n  {example}\n\n"
+        "Details: docs/06-cli-ux.md"
+    )
+    return cast(
+        argparse.ArgumentParser,
+        commands.add_parser(
+            name,
+            help=short_help,
+            description=details,
+            formatter_class=argparse.RawDescriptionHelpFormatter,
+        ),
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lacuna",
@@ -58,13 +81,38 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"lacuna {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    commands.add_parser("version", help="print the Lacuna version")
+    _command_parser(
+        commands,
+        "version",
+        "print the Lacuna version",
+        "Reads: installed package version. Writes: version to stdout. Exit 0 on success.",
+        "lacuna version",
+    )
 
-    verify = commands.add_parser("verify", help="verify a bundle's manifest and sources")
+    verify = _command_parser(
+        commands,
+        "verify",
+        "verify a bundle's manifest and sources",
+        (
+            "Reads: bundle manifest and listed sources. Writes: verification results to stdout; "
+            "no files. Exit 0 if clean, 2 on usage error, 3 if invalid."
+        ),
+        "lacuna verify tests/fixtures/bundles/clean_minimal",
+    )
     verify.add_argument("bundle", type=Path)
     verify.add_argument("--json", action="store_true")
 
-    sources = commands.add_parser("sources", help="print the source-trust inventory")
+    sources = _command_parser(
+        commands,
+        "sources",
+        "print the source-trust inventory",
+        (
+            "Reads: a Lacuna bundle and optional catalog. Writes: source inventory to stdout; "
+            "no files. Exit 0 on success, 2 on usage error, 3 for invalid bundle, "
+            "4 on internal error."
+        ),
+        "lacuna sources case-042 --json",
+    )
     sources.add_argument("bundle", type=Path)
     sources.add_argument("--json", action="store_true")
     sources.add_argument("--allow-unverified", action="store_true")
@@ -73,7 +121,17 @@ def build_parser() -> argparse.ArgumentParser:
     sources.add_argument("--max-events", type=_positive_int)
     sources.add_argument("--max-source-mb", type=_positive_int)
 
-    analyze = commands.add_parser("analyze", help="analyze a bundle and write reports")
+    analyze = _command_parser(
+        commands,
+        "analyze",
+        "analyze a bundle and write reports",
+        (
+            "Reads: bundle sources and optional catalog. Writes: selected reports in -o DIR. "
+            "Exit 0 on success, 2 on usage error, 3 for invalid bundle, 4 on internal error, "
+            "10 when --fail-on matches."
+        ),
+        "lacuna analyze case-042 -o out --now 2026-11-30T12:00:00Z --fail-on high",
+    )
     analyze.add_argument("bundle", type=Path)
     analyze.add_argument("-o", "--out", type=Path, required=True)
     analyze.add_argument("--format", dest="formats", default="json,md,html")
@@ -86,16 +144,47 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--max-events", type=_positive_int)
     analyze.add_argument("--max-source-mb", type=_positive_int)
 
-    explain = commands.add_parser("explain", help="explain one finding from a report")
+    explain = _command_parser(
+        commands,
+        "explain",
+        "explain one finding from a report",
+        (
+            "Reads: report.json. Writes: the selected finding to stdout; no files. "
+            "Exit 0 on success, 2 for an unknown finding or invalid report."
+        ),
+        "lacuna explain out/report.json LAC-EV-001:1c3e85b591ca",
+    )
     explain.add_argument("report", type=Path)
     explain.add_argument("instance_id")
     explain.add_argument("--json", action="store_true")
 
-    catalog = commands.add_parser("catalog", help="print the expectation and finding catalogs")
+    catalog = _command_parser(
+        commands,
+        "catalog",
+        "print the expectation and finding catalogs",
+        (
+            "Reads: built-in catalog or the optional catalog file. Writes: catalog to stdout; "
+            "no files. Exit 0 on success, 2 on usage error, 4 for invalid catalog or "
+            "internal error."
+        ),
+        "lacuna catalog --json",
+    )
     catalog.add_argument("--json", action="store_true")
     catalog.add_argument("--catalog", type=Path)
 
-    collect = commands.add_parser("collect", help="collect a read-only Windows bundle")
+    collect = _command_parser(
+        commands,
+        "collect",
+        "collect a read-only Windows bundle",
+        (
+            "Reads: selected host event channels. Writes: a bundle under --out, unless --dry-run. "
+            "Exit 0 on success, 2 on usage error or unsupported platform, 4 on collection failure."
+        ),
+        (
+            "lacuna collect --out case-042 --start 2026-11-23T00:00:00Z "
+            "--end 2026-11-30T00:00:00Z --dry-run"
+        ),
+    )
     collect.add_argument("--out", type=Path, required=True)
     collect.add_argument("--start", required=True)
     collect.add_argument("--end", required=True)
