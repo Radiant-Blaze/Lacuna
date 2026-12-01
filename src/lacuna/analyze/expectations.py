@@ -237,6 +237,7 @@ def evaluate_expectations(
                 expected_text = f"{channel} event {code} >= {check.get('min_count', 1)}"
                 source_present = False
                 source_suppressed = False
+                source_parse_failure = False
                 for source_id, source in ctx.ingested.sources.items():
                     if (
                         source.ref.channel
@@ -249,10 +250,13 @@ def evaluate_expectations(
                         if source.stats.events == 0 and parse_errors > 0:
                             reason = "source_parse_failure"
                             status = "indeterminate"
+                            source_parse_failure = True
                             break
                 if source_suppressed:
                     status = "indeterminate"
                     reason = "source_suppressed"
+                    break
+                if source_parse_failure:
                     break
                 if not source_present:
                     missing_source = row.get("missing_source", "indeterminate")
@@ -263,6 +267,9 @@ def evaluate_expectations(
                 if count >= check.get("min_count", 1):
                     satisfied = True
                     break
+                if source_present:
+                    status = "unsatisfied"
+                    reason = "no matching events"
             if satisfied:
                 status = "satisfied"
                 reason = "matching events found"
@@ -344,6 +351,23 @@ def evaluate_expectations(
             category = definition["category"]
             if not isinstance(category, FindingCategory):
                 category = FindingCategory(str(category))
+            limitation = row.get("limitations")
+            alternatives = (str(limitation),) if limitation else ()
+            recommendations = {
+                "LAC-EV-002": ("Compare the audit policy snapshot with 4719 history.",),
+                "LAC-EV-005": ("Collect the affected event log across the activity window.",),
+                "LAC-EV-007": ("Compare Security 4688 events with an independent process source.",),
+                "LAC-EV-008": (
+                    "Compare PowerShell configuration and event exports for the window.",
+                ),
+                "LAC-EV-009": ("Review Sysmon service and configuration history for the window.",),
+                "LAC-EV-011": (
+                    "Collect the missing source or configuration export for the window.",
+                ),
+            }.get(
+                finding_id,
+                ("Collect independent evidence for the same investigation window.",),
+            )
             draft = FindingDraft(
                 finding_id,
                 str(definition["title"]),
@@ -354,8 +378,8 @@ def evaluate_expectations(
                 "The unavailable evidence limits confidence in this capability.",
                 evidence,
                 {"expectation": expectation.id},
-                (),
-                (),
+                alternatives,
+                recommendations,
                 tuple(definition["attack"]),
                 tuple(definition["references"]),
                 (evidence_source,),
