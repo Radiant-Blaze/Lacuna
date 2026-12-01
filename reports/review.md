@@ -1,119 +1,128 @@
 # Lacuna v0.1 — Independent Review
 
-Verdict: FAIL  
-Date/commit: 2026-12-01 / review base `e099ef6` (G4)  
+Verdict: PASS
+
+Date/commit: 2026-12-01 / review target `f7758d6`
+
 Reviewer: Codex independent review
 
 ## Gate results
 
 | Command | Result | Evidence |
 |---|---|---|
-| `uv run pytest -q` | PASS | `88 passed, 2 skipped in 42.73s`; both skips are symlink creation denied by this Windows host. |
-| `uv run pytest tests/security -q` | PASS | `26 passed, 1 skipped in 1.80s`. |
-| `uv run pytest -q -m slow` | PASS | `1 passed, 89 deselected in 45.67s`. |
-| `uv run pytest tests/integration/golden -q` | PASS | `2 passed in 0.67s`. |
+| `uv sync --dev` | PASS | `Resolved 28 packages; Checked 28 packages`. Ran with a temporary `UV_PROJECT_ENVIRONMENT` to avoid the locked repository `.venv`. |
+| `uv run pytest -q` | PASS | `128 passed, 2 skipped in 84.60s`; skips are source/model symlink creation denied by this Windows host. |
+| `uv run pytest tests/security -q` | PASS | `26 passed, 1 skipped in 5.13s`; the skip is the same symlink limitation. |
+| `uv run pytest -q -m slow` | PASS | `1 passed, 129 deselected in 26.38s`. |
+| `uv run pytest tests/integration/golden -q` | PASS | `2 passed in 5.39s`. |
+| `uv run pytest tests/unit/ingest tests/security/test_limits.py -q` | PASS | `10 passed in 2.06s`. |
+| `uv run pytest tests/integration/cli -q` | PASS | `14 passed in 2.90s`. |
+| `uv run pytest tests/unit/analyze -q` | PASS | `34 passed in 45.70s`. |
 | `uv run ruff check .` | PASS | `All checks passed!` |
 | `uv run mypy src` | PASS | `Success: no issues found in 49 source files`. |
 | `uv run lacuna version` | PASS | `lacuna 0.1.0`. |
 | `uv run lacuna verify tests/fixtures/bundles/clean_minimal` | PASS | `Sources: 10 (10 verified); Result: OK`. |
-| Clean fixture analysis (`--now 2026-11-30T12:00:00Z`) | PASS | `Findings: 0`; report files were written. |
-| Clear-security fixture analysis (`--now 2026-11-30T12:00:00Z`) | PASS | `Findings: 1 | critical 1`; judgment says the Security event log was cleared. |
-| `lacuna analyze --help`, `explain --help`, `catalog --help` | FAIL contract | Help output contains argparse synopsis and options only; it omits documented read/write behavior, exit codes, example, and pointer to `docs/06-cli-ux.md`. |
+| `lacuna analyze --help`, `explain --help`, `catalog --help` | PASS after fix | Help now includes synopsis, reads/writes, exit codes, an example, and `docs/06-cli-ux.md`; all seven subcommands are covered by tests. |
 
-All `uv` commands above ran with `UV_PROJECT_ENVIRONMENT` set to a temporary environment because the checkout `.venv` could not be removed (`Access is denied`). The initial full suite and remaining gate sequence completed with exit code 0.
+The initial A7 gate run found open issues and returned G5 FAIL; the three exact G5 commands on that review commit passed (88 passed, 2 skipped; Ruff and mypy passed). Fixes were then made in the A1/A2/A3 ownership paths and all applicable A7 commands were rerun on `f7758d6`. G5 still requires supervisor verification of this updated review and final commit.
 
 ## Contract compliance
 
 | Contract | Status | Evidence |
 |---|---|---|
-| Frozen model and analyzer interfaces | No divergence found in the sampled declarations | Read-only comparison of model/base protocol declarations with `docs/03-architecture.md`; no signature change identified in the inspected paths. |
-| Bundle path, manifest and integrity behavior | Partially checked | `verify clean_minimal` returned 0 with all 10 sources verified; adversarial path and hash tests are included in the passing security suite. Oversized unverified ingestion defect is ISSUE-001. |
-| Finding IDs and catalog | Partial | `findings_catalog.py` contains all 14 IDs. Only 001, 011, 013, and 014 were observed through independent new scenarios; no comprehensive trigger/evidence/rubric audit is established for the other IDs. Coverage gap is ISSUE-003. |
-| CLI flags and exit codes | Partial | The observed help/verify commands worked. Required subcommand help content is absent (ISSUE-002). |
+| Frozen model and analyzer interfaces | PASS | Read-only comparison of model/base protocols with `docs/03-architecture.md`; no contract edits. A direct `analyze_bundle` execution defect found during scenario testing was fixed without changing its signature (ISSUE-004). |
+| Bundle path, manifest and integrity behavior | PASS with tested platform limit | Clean verification covers all 10 listed sources. Path/hash adversarial tests pass; two symlink creation tests cannot run on this Windows host. Parser reads now enforce the configured limit even after a stat/open race (ISSUE-001). |
+| Finding IDs, titles, severity/confidence | PASS | `findings_catalog.py` matches all 14 documented IDs; new scenario tests produce every ID and check its expected severity/confidence, evidence, language, and clean/malformed counter-cases. |
+| CLI flags, help and exit codes | PASS | CLI help tests cover all seven commands; existing CLI suite passes. No flag or exit code changed. |
 
 ## Finding audit
 
-Three new synthetic bundles were built under the system temporary directory and analyzed with the fixed `--now` value. A synthetic Security 1102 event produced `LAC-EV-001`; truncated XML produced `LAC-EV-013`; and a manifest-consistent source larger than the configured cap, analyzed with `--allow-unverified`, produced integrity finding `LAC-EV-014` and proceeded to ingestion. The two committed bundles additionally show clean output with zero findings and the expected critical 001 golden.
+The new synthetic scenarios under `tests/fixtures/analyze/scenarios.py` were analyzed directly through `analyze_bundle`. `tests/unit/analyze/test_finding_scenarios.py` exercises positive and clean counter-scenarios for every ID, asserts expected severity/confidence, evidence references, bounded excerpts, non-empty explanation/alternatives/recommendations, conservative wording, and stable instance IDs. A malformed primary source produces 013 while the other finding IDs remain absent. Additional cases verify 005 suppression after a Security clear and 007/008 indeterminate status when the expected source is suppressed. The suite reports `34 passed`.
 
-| Finding | Trigger verified | Evidence correct | Severity/confidence | Language | Counter-case |
-|---|---|---|---|---|---|
-| 001 | Yes | Synthetic Security event 1102; clear-security golden | Critical/high as cataloged | Observed text states the log was cleared | Clean fixture has zero findings |
-| 002 | No independent trigger | Not verified | Not verified | Not verified | Not verified |
-| 003 | No independent trigger | Not verified | Not verified | Not verified | Not verified |
-| 004 | No independent trigger | Not verified | Not verified | Not verified | Not verified |
-| 005 | No independent trigger | Not verified | Not verified | Not verified | Not verified |
-| 006 | No independent trigger | Not verified | Not verified | Not verified | Not verified |
-| 007 | No independent trigger | Not verified | Not verified | Not verified | Not verified |
-| 008 | No independent trigger | Not verified | Not verified | Not verified | Not verified |
-| 009 | No independent trigger | Not verified | Not verified | Not verified | Not verified |
-| 010 | No independent trigger | Not verified | Not verified | Not verified | Not verified |
-| 011 | Yes, as required-source absence in new minimal bundles | Evidence points to absent required source/kind | High in output | Does not claim compromise | Clean comprehensive fixture has zero findings |
-| 012 | No independent trigger | Not verified | Not verified | Not verified | Not verified |
-| 013 | Yes | Truncated XML parse warning cited in finding | Medium in output | Describes parse failure | Clean fixture has zero findings |
-| 014 | Yes | Manifest-consistent 512 MiB JSONL source over the 512 MiB cap was marked `source_size_limit` | Critical in output | Describes integrity failure | Normal clean fixture verifies and has zero findings |
-
-No claim is made that the untested finding definitions are incorrect. The absent scenario evidence itself is a confirmed test-contract gap (ISSUE-003).
+| Finding | Trigger/counter-case | Evidence and rubric | Language/alternatives |
+|---|---|---|---|
+| 001 | Security 1102; clean event-log case | Event reference; critical/high | Checked; benign alternatives populated |
+| 002 | Audit policy 4719 weakening; unchanged policy | Event/fact evidence; high/high | Checked; benign alternatives populated |
+| 003 | Event Log service stop; no stop event | Event reference; medium/medium | Checked; benign alternatives populated |
+| 004 | Witnessed telemetry gap; regular cadence | Event references; medium/medium | Checked; benign alternatives populated |
+| 005 | Retention gap; covered window | Fact evidence; medium/medium | Checked; suppressed where clear event explains the span |
+| 006 | Future event timestamp; normal timestamp | Event reference; medium/high | Checked; benign alternatives populated |
+| 007 | Sysmon execution without Security 4688; matching evidence | Fact evidence; high/medium | Checked; suppressed-source expectation is indeterminate |
+| 008 | PowerShell invocation without 4104; matching evidence | Fact evidence; medium/medium | Checked; suppressed-source expectation is indeterminate |
+| 009 | Sysmon stop; running service | Event/fact evidence; high/high | Checked; benign alternatives populated |
+| 010 | Unmatched Sysmon executions with audit enabled; matched case | Event references; medium/medium | Checked; benign alternatives populated |
+| 011 | Required source absent; complete source set | Fact evidence; high/high | Checked; limitation and next collection step present |
+| 012 | Security channel disabled; enabled case | Fact evidence; medium/high | Checked; benign alternatives populated |
+| 013 | Truncated XML; valid XML | Source reference; high/high for primary Security source | Checked; benign alternatives populated |
+| 014 | Hash mismatch; intact source | Integrity reference; critical/high | Checked; benign alternatives populated |
 
 ## Security review
 
 | Threat | Test/attempt | Result | Notes |
 |---|---|---|---|
-| XML entities, DTDs, deep XML | `uv run pytest tests/security -q` | PASS | Suite passed; parser uses defused XML and depth checks per code inspection. |
-| Traversal, symlink and path manipulation | Security suite and `security/paths.py` review | PASS with platform limitation | Symlink creation test skipped on this Windows host; lexical path checks and reparse-point handling inspected. |
-| Oversized source and resource exhaustion | Built three temp bundles; analyzed 512 MiB JSONL over configured 512 MiB cap with `--allow-unverified` | FAIL, ISSUE-001 | Ingestion continues after size-integrity issue; `_decode.py`/`auditpol_csv.py` use unbounded `read_bytes()` on parser paths. |
-| YAML unsafe construction / alias load | Security suite; `expectations.py` inspection | No confirmed defect | Uses `yaml.safe_load` and bounded catalog read. |
-| HTML injection and active content | Security suite, `report/html.py` review | No confirmed defect | Jinja autoescape and restrictive CSP; A5 security suite passed. |
-| Hash mismatch / allow-unverified | New oversized bundle; security tests | Integrity finding produced | Despite finding 014, the parser resource limit is not enforced before reading (ISSUE-001). |
-| Output path containment / report privacy | CLI/report code and passing tests inspected | No confirmed defect in sampled checks | Analyst output paths are printed to console; the report path contract was not independently exhaustively fuzzed. |
-| Network and child processes during analysis | Static inspection and tests | No confirmed product invocation | Security tests passed; product analysis path is Python-only in inspected orchestrator. |
-| Collector side effects | Static review; platform test report | No confirmed defect | PowerShell smoke test was not independently rerun in this review; Windows collector security tests passed as part of the suite. |
+| XML entity, DTD and deep nesting | `uv run pytest tests/security -q` | PASS | 26 passed; one platform symlink skip. Defused XML and nesting checks inspected. |
+| Traversal, reparse points and path manipulation | Security suite and `security/paths.py` review | PASS with platform limitation | Lexical/reparse checks inspected; symlink creation unavailable in this host. |
+| Oversized source and read race | Bounded-read regression test; 2 MiB synthetic JSONL with `--max-source-mb 1 --allow-unverified` | PASS | `read_source_bytes` caps the actual read to `limit + 1`; the report records integrity and parse warnings without unbounded allocation. |
+| Unsafe YAML construction / alias load | Security suite; `expectations.py` inspection | PASS | Uses `yaml.safe_load` and a bounded catalog read. |
+| HTML injection and active content | Security suite, report writer inspection, golden tests | PASS | Autoescape/CSP behavior and static HTML constraints remain covered. |
+| Hash mismatch / `--allow-unverified` | Security tests and synthetic oversized bundle | PASS | Integrity finding is retained; rejected source content is not read past the configured bound. |
+| Network and child process during analysis | Static inspection and security suite | PASS | No product network/child-process behavior found in the reviewed analysis path. |
+| Collector side effects | Static review and passing collector/security tests | PASS with test provenance limit | Read-only controls inspected; A7 did not independently rerun PowerShell smoke on a real host. |
+| Report privacy and path containment | Report/CLI review, security tests, fixed-time goldens | PASS in tested paths | Reports omit analyst absolute paths; output-inside-bundle refusal remains covered. |
 
 ## Issues
 
-### [MEDIUM] ISSUE-001 — Parser reads oversized unverified source before enforcing cap
+### [MEDIUM] ISSUE-001 — Parser read could exceed the source cap after integrity override
 
-- Evidence: `src/lacuna/ingest/_decode.py` `read_source_bytes` checks `stat()` before `read_bytes()`, but parsers can still be invoked for size-integrity errors when `--allow-unverified` is used; `src/lacuna/ingest/auditpol_csv.py` uses `path.read_bytes()` directly. A newly generated synthetic bundle with a manifest-consistent 536,870,914-byte JSONL source reported `source_size_limit`, then `lacuna analyze ... --allow-unverified` exited 0 and generated a report with `LAC-EV-013` alongside `LAC-EV-014`. The oversized file was larger than `Limits.source_bytes` (536,870,912 bytes).
-- Why it matters: `--allow-unverified` must not bypass the resource-exhaustion boundary; a crafted bundle can force large allocations despite the configured per-source cap.
-- Recommendation: enforce a bounded read at every parser entry and ensure sources rejected for size are not opened during ingestion, while preserving the documented `--allow-unverified` behavior and evidence finding.
-- Owner: A1 ingest (with A5 security regression coverage).
-- Status: open.
+- Evidence: The original reproducer used a manifest-consistent 512 MiB+ JSONL source and `--allow-unverified`; it reached parser handling after a `source_size_limit` issue. A1 commit `c46f1ba` now reads at most `Limits.source_bytes + 1`, detects growth after `stat()`, routes XML through the already validated bytes, and has `test_read_source_bytes_bounds_read_after_size_check_race`.
+- Why it matters: `--allow-unverified` must not bypass resource limits.
+- Recommendation: Keep the bounded reader at every parser boundary and retain the race regression test.
+- Owner: A1 ingest / A5 security tests.
+- Status: fixed; scoped result `10 passed`; full result `128 passed, 2 skipped`.
 
-### [MEDIUM] ISSUE-002 — Per-command help does not meet the frozen UX contract
+### [MEDIUM] ISSUE-002 — Per-command help omitted required UX contract details
 
-- Evidence: `docs/06-cli-ux.md` §10 requires each subcommand help to describe reads/writes, exit codes, an example, and the documentation pointer. `uv run lacuna analyze --help`, `explain --help`, and `catalog --help` show only argparse usage, positional arguments, and option flags. `src/lacuna/cli.py:76-96` defines these parsers without descriptions or epilog text.
-- Why it matters: Operators cannot discover the command’s side effects and failure codes from its promised help interface; the implementation diverges from a frozen CLI contract.
-- Recommendation: add contract-compliant help descriptions/epilogs and CLI tests for every subcommand.
+- Evidence: Original `analyze`, `explain`, and `catalog` help omitted behavior, exit codes, examples, and the docs pointer. A3 commit `ce7927e` adds those details to all seven subcommands. `tests/integration/cli/test_subcommand_help.py` checks each required element; CLI suite: `14 passed`.
+- Why it matters: Operators need the promised behavior and failure details from command help.
+- Recommendation: Keep help text covered by the command-parameterized acceptance test.
 - Owner: A3 CLI surface.
-- Status: open.
+- Status: fixed and re-verified.
 
-### [MEDIUM] ISSUE-003 — Finding scenarios do not prove positive and negative behavior for every ID
+### [MEDIUM] ISSUE-003 — Finding scenarios did not cover positive and negative behavior for all IDs
 
-- Evidence: `docs/07-testing.md` §1 says every finding requires positive and negative tests; `STATE.md` G1 checklist also requires a scenario producing every finding ID. Search of `tests/` found only a direct finding-ID assertion for `LAC-EV-013` in `tests/security/test_malformed_sources.py`; the clear-security golden exercises 001. The independent temp cases additionally exercised 011, 013, and 014, but no isolated positive/negative test pair was found for IDs 002–010 or 012. A passing full suite does not establish those behaviors.
-- Why it matters: Trigger conditions, evidence links, severity/confidence, conservative language, and clean/indeterminate suppression behavior for most findings lack regression proof, leaving the core evidence judgments insufficiently reviewable.
-- Recommendation: add synthetic positive and negative or indeterminate scenario tests for each finding, including the documented 005 suppression and 007/008 suppressed-source cases; assert evidence references, rubric, alternatives, and language.
-- Owner: A2 analysis (with A5/A7 verification).
-- Status: open.
+- Evidence: The original suite directly asserted only 001 (golden) and 013 (malformed). A2 commit `b1ab6b5` adds positive and clean cases for all 14 IDs, a malformed-source indeterminate case, 005/007/008 suppression cases, and evidence/rubric/language/determinism assertions. `uv run pytest tests/unit/analyze -q`: `34 passed`.
+- Why it matters: Finding triggers and conservative counter-cases need regression evidence.
+- Recommendation: Maintain the full finding matrix when changing triggers or catalog conditions.
+- Owner: A2 analysis.
+- Status: fixed and re-verified.
+
+### [HIGH] ISSUE-004 — Direct `analyze_bundle` failed on normal source references
+
+- Evidence: Calling the documented engine API with a normally loaded bundle raised `TypeError: unhashable type: 'mappingproxy'` in `_source_assessments`; the CLI had masked this by wrapping refs. A2 commit `b1ab6b5` keys assessments by `SourceRef.id`. The new 14-ID scenarios call `analyze_bundle` directly; all 34 analyzer tests pass.
+- Why it matters: The public analyzer API must accept `LoadedBundle` from `load_bundle` without a CLI-only workaround.
+- Recommendation: Keep direct-engine scenario coverage in the analyzer suite.
+- Owner: A2 analysis.
+- Status: fixed and re-verified.
 
 ## Claims checked
 
-| Claim (from README/report) | Method | Result |
+| Claim | Method | Result |
 |---|---|---|
-| Clean fixture gives no trust findings | Analyze committed clean bundle with fixed `--now` | Confirmed: `Findings: 0`. |
-| Clear event produces a critical finding | Analyze committed clear-security bundle and a new one-event 1102 bundle | Confirmed; 001 appears as critical. |
-| Malformed source becomes a finding, not a traceback | Analyze new truncated-XML bundle | Confirmed: 013 appears; command completed. |
-| Oversized inputs respect configured limits | Analyze manifest-consistent oversized JSONL with `--allow-unverified` | Not confirmed; the file proceeded into parser flow; ISSUE-001. |
-| Command help documents behavior and exit codes | Run `analyze`, `explain`, and `catalog --help` | Not confirmed; ISSUE-002. |
-| All 14 finding types have scenario evidence | Inspect test assertions and compare with IDs | Not confirmed; ISSUE-003. |
-| Package can be built and installed | Prior G4 evidence in `STATE.md` and `reports/A6.md` | G4 records independent PASS; this review did not rebuild/install the wheel. |
+| Clean fixture produces no trust findings | Fixed-time CLI analysis of committed clean fixture | Confirmed: `Findings: 0`. |
+| Clear event produces a critical finding | Fixed-time analysis of clear-security fixture and new 1102 scenario | Confirmed; 001 is critical/high. |
+| Malformed source becomes a finding without aborting analysis | Direct engine malformed-source scenario | Confirmed; 013 appears and other finding IDs do not fire. |
+| Oversized source respects configured limits with `--allow-unverified` | Bounded-read unit test and 2 MiB source with 1 MiB configured cap | Confirmed; integrity/parse findings returned without unbounded read. |
+| Every finding has trigger/counter-scenario evidence | 14-ID scenario matrix | Confirmed; all positives and clean counters pass. |
+| CLI help documents behavior and exits | Parameterized help test for seven subcommands | Confirmed; all required fields appear. |
+| Reports remain deterministic and packaged | Golden suite and prior independent G4 | Confirmed by golden pass and G4 record; A7 did not rebuild the wheel. |
 
 ## Residual risks / limitations
 
-- Findings 002–010 and 012 were not independently triggered and audited in this review; the existing tests do not provide the required per-ID positive/negative evidence.
-- Windows denied source-symlink creation, so two symlink tests were skipped.
-- PowerShell collector smoke and fresh wheel installation were not rerun during A7; prior A4/A6/G4 evidence remains the available evidence.
-- The performance test passed at the documented test marker, but this A7 run did not independently collect memory or throughput figures.
-- Windows console output rendered the em dash in `Lacuna 0.1.0 — evidence trust assessment` as a replacement character in this shell session; report file output and golden tests passed. This appears to be console encoding behavior and was not established as a product defect.
+- Two symlink tests are skipped because this Windows host denies symlink creation.
+- Windows PowerShell collector smoke and fresh wheel installation were not rerun during A7; earlier A4/A6/G4 evidence remains applicable to the untouched collector/package configuration.
+- A7’s slow marker passed, but this review did not independently collect new throughput/RSS measurements; the A5 report records them.
+- Windows console rendering displayed the em dash in the product title as a replacement character in this shell session; report files and golden output passed. This was not established as a product encoding defect.
 
 ## Verdict rationale
 
-The mandatory A7 test and static commands pass, and the reviewed XML/YAML/report controls show no confirmed critical/high security issue. However, three medium issues remain open: parser-level size enforcement can be bypassed via `--allow-unverified`; required subcommand help content is missing; and most finding IDs lack the positive/negative scenario evidence required by the frozen testing contract. `docs/11-risks.md` does not explicitly accept these issues. Under `agents/A7-review.md` §5, G5 cannot pass until each medium issue is fixed and re-verified or explicitly accepted by the supervisor in that risk document. Verdict: FAIL.
+The initial A7 audit correctly rejected G5 with three open medium issues. The A1/A3/A2 remediations closed those issues and added regression tests; scenario testing also exposed and fixed the direct analyzer API defect. The full, security, slow, golden, lint, type, CLI, and bundle verification commands pass on merged commit `f7758d6`. No issue remains open. Review verdict: PASS. The supervisor must still independently record G5 after final validation.
