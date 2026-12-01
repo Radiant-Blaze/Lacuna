@@ -42,7 +42,8 @@ def _default_catalog() -> Path:
 def load_catalog(path: Path | None = None) -> Catalog:
     catalog_path = path or _default_catalog()
     try:
-        data_bytes = catalog_path.read_bytes()
+        with catalog_path.open("rb") as stream:
+            data_bytes = stream.read(512 * 1024 + 1)
     except OSError as exc:
         raise AnalysisError(f"cannot read expectation catalog: {exc}") from exc
     if len(data_bytes) > 512 * 1024:

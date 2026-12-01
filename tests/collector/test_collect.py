@@ -30,6 +30,8 @@ def test_collector_static_guard() -> None:
     for forbidden in FORBIDDEN:
         location = text.lower().find(forbidden.lower())
         assert forbidden.lower() not in text.lower(), (forbidden, location)
+    assert "output directory that is a reparse point" in text
+    assert "sources directory that is a reparse point" in text
 
 
 def test_wrapper_rejects_invalid_window() -> None:
