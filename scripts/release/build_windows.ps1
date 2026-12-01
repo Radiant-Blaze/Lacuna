@@ -1,0 +1,152 @@
+#requires -Version 5.1
+[CmdletBinding()]
+param(
+    [string]$OutputRoot = 'dist\v0.4.0.dev0\windows\release-x64',
+    [switch]$Offline
+)
+
+$ErrorActionPreference = 'Stop'
+$repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$distRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'dist')).TrimEnd('\')
+if ([System.IO.Path]::IsPathRooted($OutputRoot)) {
+    $output = [System.IO.Path]::GetFullPath($OutputRoot)
+} else {
+    $output = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputRoot))
+}
+$distPrefix = $distRoot + [System.IO.Path]::DirectorySeparatorChar
+if (-not $output.StartsWith($distPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw 'OutputRoot must be a new directory below the repository dist directory.'
+}
+if (-not (Test-Path -LiteralPath $distRoot)) {
+    New-Item -ItemType Directory -Path $distRoot | Out-Null
+}
+$distAttributes = [System.IO.File]::GetAttributes($distRoot)
+if (-not ($distAttributes -band [System.IO.FileAttributes]::Directory)) {
+    throw 'The dist path must be a directory.'
+}
+if ($distAttributes -band [System.IO.FileAttributes]::ReparsePoint) {
+    throw 'The dist directory must not be a reparse point.'
+}
+$currentPath = $distRoot
+foreach ($part in $output.Substring($distPrefix.Length).Split('\')) {
+    $currentPath = Join-Path $currentPath $part
+    if (Test-Path -LiteralPath $currentPath) {
+        $item = Get-Item -LiteralPath $currentPath -Force
+        if (-not $item.PSIsContainer) {
+            throw 'OutputRoot must have only directories as parent paths.'
+        }
+        if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+            throw 'OutputRoot and its parents must not contain reparse points.'
+        }
+    }
+}
+if (Test-Path -LiteralPath $output) {
+    if (@(Get-ChildItem -LiteralPath $output -Force).Count -gt 0) {
+        throw 'OutputRoot must be empty; existing output will not be overwritten.'
+    }
+} else {
+    New-Item -ItemType Directory -Path $output -Force | Out-Null
+}
+
+$python = Get-Command uv -ErrorAction SilentlyContinue
+if (-not $python) {
+    throw 'uv is required to build the Windows distribution.'
+}
+$temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) "lacuna-build-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
+$oldEnvironment = @{
+    UV_PROJECT_ENVIRONMENT = $env:UV_PROJECT_ENVIRONMENT
+    UV_OFFLINE = $env:UV_OFFLINE
+    PYINSTALLER_CONFIG_DIR = $env:PYINSTALLER_CONFIG_DIR
+}
+
+try {
+    $env:UV_PROJECT_ENVIRONMENT = Join-Path $temporaryRoot 'venv'
+    $env:PYINSTALLER_CONFIG_DIR = Join-Path $temporaryRoot 'pyinstaller-config'
+    if ($Offline) { $env:UV_OFFLINE = '1' } else { Remove-Item Env:UV_OFFLINE -ErrorAction SilentlyContinue }
+
+    Push-Location $repoRoot
+    try {
+        $syncArgs = @(
+            'sync', '--python', '3.13', '--no-python-downloads',
+            '--locked', '--group', 'packaging'
+        )
+        if ($Offline) { $syncArgs += '--offline' }
+        & uv @syncArgs
+        if ($LASTEXITCODE -ne 0) {
+            throw "uv sync failed with exit code $LASTEXITCODE."
+        }
+
+        $workPath = Join-Path $temporaryRoot 'pyinstaller-work'
+        $specPath = Join-Path $repoRoot 'packaging\windows\lacuna.spec'
+        $buildArgs = @(
+            'run', '--no-sync', 'python', '-m', 'PyInstaller',
+            '--noconfirm', '--clean',
+            '--distpath', $output,
+            '--workpath', $workPath,
+            $specPath
+        )
+        if ($Offline) { $buildArgs = @('run', '--offline') + $buildArgs[1..($buildArgs.Length - 1)] }
+        & uv @buildArgs
+        if ($LASTEXITCODE -ne 0) {
+            throw "PyInstaller failed with exit code $LASTEXITCODE."
+        }
+
+        $appDirectory = Join-Path $output 'Lacuna'
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination $appDirectory
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\windows-portable.md') `
+            -Destination (Join-Path $appDirectory 'README.md')
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\release\Verify-LacunaRelease.ps1') `
+            -Destination $appDirectory
+
+        $pyinstallerVersion = & uv run --no-sync python -c `
+            "from importlib.metadata import version; print(version('pyinstaller'))"
+        if ($LASTEXITCODE -ne 0) {
+            throw "Could not read the pinned PyInstaller version (exit code $LASTEXITCODE)."
+        }
+        & uv run --no-sync python scripts\release\windows_release.py create `
+            --release-dir $appDirectory --pyinstaller-version $pyinstallerVersion.Trim()
+        if ($LASTEXITCODE -ne 0) {
+            throw "Release manifest creation failed with exit code $LASTEXITCODE."
+        }
+
+        $archivePath = Join-Path $output 'Lacuna-0.4.0.dev0-win-x64.zip'
+        & uv run --no-sync python scripts\release\windows_release.py archive `
+            --release-dir $appDirectory --output $archivePath
+        if ($LASTEXITCODE -ne 0) {
+            throw "Distribution archive creation failed with exit code $LASTEXITCODE."
+        }
+
+        $expectedRootItems = @(
+            'Lacuna',
+            'Lacuna-0.4.0.dev0-win-x64.zip',
+            'Lacuna-0.4.0.dev0-win-x64.zip.sha256'
+        )
+        $actualRootItems = @(Get-ChildItem -LiteralPath $output -Force | ForEach-Object Name)
+        if (
+            $actualRootItems.Count -ne $expectedRootItems.Count -or
+            @($actualRootItems | Where-Object { $_ -notin $expectedRootItems }).Count -gt 0
+        ) {
+            throw 'Unexpected files found in the release output directory.'
+        }
+        Write-Output "Windows release built under $output."
+    } finally {
+        Pop-Location
+    }
+} finally {
+    foreach ($name in $oldEnvironment.Keys) {
+        $value = $oldEnvironment[$name]
+        if ($null -eq $value) {
+            Remove-Item "Env:$name" -ErrorAction SilentlyContinue
+        } else {
+            Set-Item "Env:$name" $value
+        }
+    }
+    $tempPrefix = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+    if (
+        $temporaryRoot.StartsWith($tempPrefix, [System.StringComparison]::OrdinalIgnoreCase) -and
+        (Test-Path -LiteralPath $temporaryRoot)
+    ) {
+        Remove-Item -LiteralPath $temporaryRoot -Force -Recurse
+    }
+}

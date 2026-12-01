@@ -1,0 +1,407 @@
+{
+  "bundle": {
+    "host": {
+      "architecture": "AMD64",
+      "build": "22631.4460",
+      "name": "WS-01",
+      "os_name": "Windows 11 Pro",
+      "os_version": "10.0.22631",
+      "timezone": "UTC"
+    },
+    "id": "clear-security-synthetic",
+    "manifest_sha256": "75a60b07a1a72926079bbf98bccaf3022bae332ee8e7509325ad224f780f48fb",
+    "verified": true,
+    "window": {
+      "end_utc": "2026-11-30T00:00:00Z",
+      "explicit": true,
+      "start_utc": "2026-11-23T00:00:00Z"
+    }
+  },
+  "coverage": [
+    {
+      "capability": "process_execution",
+      "limits": [
+        "LAC-EV-001:1c3e85b591ca"
+      ],
+      "sources": [
+        "evtx-security",
+        "evtx-sysmon",
+        "prefetch"
+      ],
+      "state": "blind",
+      "techniques": [
+        "T1059"
+      ]
+    },
+    {
+      "capability": "powershell_execution",
+      "limits": [],
+      "sources": [
+        "evtx-powershell"
+      ],
+      "state": "blind",
+      "techniques": [
+        "T1059.001"
+      ]
+    },
+    {
+      "capability": "logon_activity",
+      "limits": [
+        "LAC-EV-001:1c3e85b591ca"
+      ],
+      "sources": [
+        "evtx-security"
+      ],
+      "state": "partial",
+      "techniques": [
+        "T1078"
+      ]
+    },
+    {
+      "capability": "service_installation",
+      "limits": [],
+      "sources": [
+        "evtx-system",
+        "evtx-security"
+      ],
+      "state": "blind",
+      "techniques": [
+        "T1543"
+      ]
+    },
+    {
+      "capability": "log_integrity",
+      "limits": [
+        "LAC-EV-001:1c3e85b591ca"
+      ],
+      "sources": [
+        "evtx-security",
+        "evtx-system"
+      ],
+      "state": "observed",
+      "techniques": [
+        "T1070"
+      ]
+    },
+    {
+      "capability": "file_creation",
+      "limits": [],
+      "sources": [
+        "evtx-sysmon"
+      ],
+      "state": "blind",
+      "techniques": [
+        "T1105"
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "expected": "applicable facts",
+      "finding_instance_ids": [],
+      "found": "conditions not met",
+      "id": "EXP-PROC-4688",
+      "reason": "applies_when is false",
+      "status": "not_applicable",
+      "title": "Process creation auditing yields 4688 for observed executions"
+    },
+    {
+      "expected": "applicable facts",
+      "finding_instance_ids": [],
+      "found": "conditions not met",
+      "id": "EXP-PS-4104-WINPS",
+      "reason": "applies_when is false",
+      "status": "not_applicable",
+      "title": "Windows PowerShell script block logging yields 4104"
+    },
+    {
+      "expected": "applicable facts",
+      "finding_instance_ids": [],
+      "found": "conditions not met",
+      "id": "EXP-PS-4104-CORE",
+      "reason": "applies_when is false",
+      "status": "not_applicable",
+      "title": "PowerShell Core script block logging yields 4104"
+    },
+    {
+      "expected": "applicable facts",
+      "finding_instance_ids": [],
+      "found": "conditions not met",
+      "id": "EXP-SYSMON-1",
+      "reason": "applies_when is false",
+      "status": "not_applicable",
+      "title": "Sysmon process creation appears while Sysmon is logging other events"
+    },
+    {
+      "expected": "applicable facts",
+      "finding_instance_ids": [],
+      "found": "conditions not met",
+      "id": "EXP-SEC-RETENTION",
+      "reason": "applies_when is false",
+      "status": "not_applicable",
+      "title": "Security evidence starts near the earliest host activity"
+    },
+    {
+      "expected": "applicable facts",
+      "finding_instance_ids": [],
+      "found": "conditions not met",
+      "id": "EXP-SEC-END",
+      "reason": "applies_when is false",
+      "status": "not_applicable",
+      "title": "Security evidence extends near the latest host activity"
+    },
+    {
+      "expected": "applicable facts",
+      "finding_instance_ids": [],
+      "found": "conditions not met",
+      "id": "EXP-SYS-END",
+      "reason": "applies_when is false",
+      "status": "not_applicable",
+      "title": "System evidence extends near the latest host activity"
+    },
+    {
+      "expected": "applicable facts",
+      "finding_instance_ids": [],
+      "found": "conditions not met",
+      "id": "EXP-AUDIT-PROC",
+      "reason": "applies_when is false",
+      "status": "not_applicable",
+      "title": "At least one process-execution telemetry source is configured"
+    },
+    {
+      "expected": "expected evidence",
+      "finding_instance_ids": [],
+      "found": "all required sources present",
+      "id": "EXP-COLLECT-SECURITY",
+      "reason": "required sources found",
+      "status": "satisfied",
+      "title": "Security event log was collected"
+    },
+    {
+      "expected": "expected evidence",
+      "finding_instance_ids": [],
+      "found": "all required sources present",
+      "id": "EXP-COLLECT-CONFIG",
+      "reason": "required sources found",
+      "status": "satisfied",
+      "title": "Host configuration context was collected"
+    }
+  ],
+  "findings": [
+    {
+      "affected_capabilities": [
+        "log_integrity",
+        "process_execution",
+        "logon_activity"
+      ],
+      "affected_sources": [
+        "evtx-security"
+      ],
+      "alternatives": [
+        "Authorized log maintenance.",
+        "A backup or management script cleared logs."
+      ],
+      "attack": [
+        "T1070.001"
+      ],
+      "category": "integrity",
+      "confidence": "high",
+      "dedupe_key": "Security:clear:2026-11-30T02:11:00+00:00",
+      "earliest_evidence_utc": "2026-11-30T02:11:00Z",
+      "evidence": [
+        {
+          "excerpt": null,
+          "kind": "event",
+          "label": "Security 1102 log cleared",
+          "ref": "event_record_id:2",
+          "source_id": "evtx-security",
+          "timestamp_utc": "2026-11-30T02:11:00Z"
+        }
+      ],
+      "facts": {
+        "channel": "Security"
+      },
+      "finding_id": "LAC-EV-001",
+      "instance_id": "LAC-EV-001:1c3e85b591ca",
+      "recommendations": [
+        "Collect the same window from WEF, SIEM, EDR, or a backup."
+      ],
+      "references": [
+        "https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-1102"
+      ],
+      "severity": "critical",
+      "summary": "The Security event log was cleared at 2026-11-30T02:11:00+00:00.",
+      "title": "Security or system event log was cleared",
+      "trust_effect": "suppressed",
+      "why_it_matters": "A cleared log cannot support conclusions about the period it covered."
+    }
+  ],
+  "generated_utc": "2026-11-30T12:00:00Z",
+  "method": {
+    "catalog_sha256": "5136af027f26a3ab011085b3fb92a349dbcfbfad7456c16788aaa186a19fc2dd",
+    "catalog_version": "1",
+    "limitations": [
+      "Heuristic rules; see the Domain model and limitations in the Lacuna handbook (§15)."
+    ],
+    "limits": {
+      "max_events_total": 1000000,
+      "max_source_bytes": 536870912
+    },
+    "options": {
+      "clock_future_tolerance_seconds": 300,
+      "corroboration_tolerance_seconds": 120,
+      "gap_median_factor": 10.0,
+      "gap_min_events": 10,
+      "gap_min_seconds": 21600,
+      "max_findings_per_type": 50,
+      "min_unmatched_executions": 3,
+      "retention_slack_seconds": 3600
+    }
+  },
+  "schema": "lacuna.report/1",
+  "sources": [
+    {
+      "channel": null,
+      "events": 0,
+      "first_utc": null,
+      "kind": "auditpol_csv",
+      "last_utc": null,
+      "parse_errors": 0,
+      "reasons": [],
+      "source_id": "auditpol",
+      "state": "trusted"
+    },
+    {
+      "channel": null,
+      "events": 0,
+      "first_utc": null,
+      "kind": "channels_json",
+      "last_utc": null,
+      "parse_errors": 0,
+      "reasons": [],
+      "source_id": "channels",
+      "state": "trusted"
+    },
+    {
+      "channel": "Microsoft-Windows-PowerShell/Operational",
+      "events": 1,
+      "first_utc": "2026-11-30T02:00:00Z",
+      "kind": "evtx_xml",
+      "last_utc": "2026-11-30T02:00:00Z",
+      "parse_errors": 0,
+      "reasons": [],
+      "source_id": "evtx-powershell",
+      "state": "trusted"
+    },
+    {
+      "channel": "Security",
+      "events": 2,
+      "first_utc": "2026-11-30T01:59:00Z",
+      "kind": "evtx_xml",
+      "last_utc": "2026-11-30T02:11:00Z",
+      "parse_errors": 0,
+      "reasons": [
+        "clear_event:1102"
+      ],
+      "source_id": "evtx-security",
+      "state": "suppressed"
+    },
+    {
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "events": 1,
+      "first_utc": "2026-11-30T02:00:00Z",
+      "kind": "evtx_xml",
+      "last_utc": "2026-11-30T02:00:00Z",
+      "parse_errors": 0,
+      "reasons": [],
+      "source_id": "evtx-sysmon",
+      "state": "trusted"
+    },
+    {
+      "channel": "System",
+      "events": 1,
+      "first_utc": "2026-11-30T02:00:00Z",
+      "kind": "evtx_xml",
+      "last_utc": "2026-11-30T02:00:00Z",
+      "parse_errors": 0,
+      "reasons": [],
+      "source_id": "evtx-system",
+      "state": "trusted"
+    },
+    {
+      "channel": null,
+      "events": 0,
+      "first_utc": null,
+      "kind": "host_json",
+      "last_utc": null,
+      "parse_errors": 0,
+      "reasons": [],
+      "source_id": "host",
+      "state": "trusted"
+    },
+    {
+      "channel": null,
+      "events": 1,
+      "first_utc": "2026-11-30T02:00:00Z",
+      "kind": "jsonl_events",
+      "last_utc": "2026-11-30T02:00:00Z",
+      "parse_errors": 0,
+      "reasons": [],
+      "source_id": "interop-events",
+      "state": "trusted"
+    },
+    {
+      "channel": null,
+      "events": 0,
+      "first_utc": null,
+      "kind": "file_listing_json",
+      "last_utc": null,
+      "parse_errors": 0,
+      "reasons": [],
+      "source_id": "prefetch",
+      "state": "trusted"
+    },
+    {
+      "channel": null,
+      "events": 0,
+      "first_utc": null,
+      "kind": "reg_text",
+      "last_utc": null,
+      "parse_errors": 0,
+      "reasons": [],
+      "source_id": "registry",
+      "state": "trusted"
+    }
+  ],
+  "summary": {
+    "blind_capabilities": [
+      "process_execution",
+      "powershell_execution",
+      "service_installation",
+      "file_creation"
+    ],
+    "findings_by_severity": {
+      "critical": 1,
+      "high": 0,
+      "info": 0,
+      "low": 0,
+      "medium": 0
+    },
+    "findings_total": 1,
+    "sources_by_state": {
+      "degraded": 0,
+      "suppressed": 1,
+      "trusted": 9,
+      "unavailable": 0
+    },
+    "sources_total": 10,
+    "top_judgments": [
+      "critical: The Security event log was cleared at 2026-11-30T02:11:00+00:00. (LAC-EV-001:1c3e85b591ca)"
+    ]
+  },
+  "tool": {
+    "name": "lacuna",
+    "version": "0.4.0.dev0"
+  },
+  "warnings": []
+}

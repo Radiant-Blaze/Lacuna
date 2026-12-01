@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lacuna evidence trust assessment — WS-01</title>
+  <style>
+    body { background: #fff; color: #111; font-family: Arial, sans-serif; line-height: 1.45; margin: 2rem auto; max-width: 1100px; padding: 0 1rem; }
+    h1, h2, h3 { line-height: 1.2; }
+    table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+    caption { text-align: left; font-weight: bold; margin-bottom: .35rem; }
+    th, td { border: 1px solid #777; padding: .45rem; text-align: left; vertical-align: top; }
+    th { background: #eee; }
+    .finding { border-left: .35rem solid #777; margin: 1rem 0; padding: .2rem 1rem; page-break-inside: avoid; }
+    .critical { border-left-color: #b00020; }
+    .high { border-left-color: #d35400; }
+    .medium { border-left-color: #b8860b; }
+    .low, .info { border-left-color: #555; }
+    @media print { body { margin: 0; max-width: none; } .finding { box-shadow: none; } }
+  </style>
+</head>
+<body>
+  <h1>Lacuna evidence trust assessment — WS-01</h1>
+  <nav aria-label="Report sections">
+    <strong>Contents:</strong>
+    <a href="#bundle-metadata">Bundle metadata</a> |
+    <a href="#summary">Summary</a> |
+    <a href="#findings">Findings</a> |
+    <a href="#source-inventory">Source inventory</a> |
+    <a href="#expectations">Expectations</a> |
+    <a href="#coverage">Coverage</a> |
+    <a href="#method">Method and provenance</a>
+  </nav>
+
+  <h2 id="bundle-metadata">Bundle metadata</h2>
+  <dl>
+    <dt>Bundle ID</dt><dd>clear-security-synthetic</dd>
+    <dt>Manifest SHA-256</dt><dd>75a60b07a1a72926079bbf98bccaf3022bae332ee8e7509325ad224f780f48fb</dd>
+    <dt>Window</dt><dd>2026-11-23T00:00:00Z .. 2026-11-30T00:00:00Z (explicit)</dd>
+    <dt>Verified</dt><dd>yes</dd>
+  </dl>
+
+  <h2 id="summary">Summary</h2>
+  <p>Source states:
+    trusted 9,
+    degraded 0,
+    suppressed 1,
+    unavailable 0
+  </p>
+  <p>Findings:
+    critical 1,
+    high 0,
+    medium 0,
+    low 0,
+    info 0
+  </p>
+  
+  <ol>
+  
+    <li>critical: The Security event log was cleared at 2026-11-30T02:11:00+00:00. (LAC-EV-001:1c3e85b591ca)</li>
+  
+  </ol>
+  
+  
+  <p><strong>Blind capabilities:</strong> process_execution, powershell_execution, service_installation, file_creation</p>
+  
+
+  <h2 id="findings">Findings</h2>
+  
+  
+  <section id="finding-LAC-EV-001:1c3e85b591ca" class="finding critical">
+    <h3>LAC-EV-001:1c3e85b591ca — Security or system event log was cleared</h3>
+    <p><strong>Severity:</strong> critical |
+       <strong>Confidence:</strong> high</p>
+    <p><strong>Summary:</strong> The Security event log was cleared at 2026-11-30T02:11:00+00:00.</p>
+    <p><strong>Why it matters:</strong> A cleared log cannot support conclusions about the period it covered.</p>
+    <table>
+      <caption>Evidence for LAC-EV-001:1c3e85b591ca</caption>
+      <thead><tr>
+        <th scope="col">Kind</th><th scope="col">Source</th><th scope="col">Reference</th>
+        <th scope="col">Time</th><th scope="col">Label</th><th scope="col">Excerpt</th>
+      </tr></thead>
+      <tbody>
+      
+        <tr>
+          <td>event</td>
+          <td><a href="#source-evtx-security">evtx-security</a></td>
+          <td>event_record_id:2</td>
+          <td>2026-11-30T02:11:00Z</td>
+          <td>Security 1102 log cleared</td>
+          <td></td>
+        </tr>
+      
+      </tbody>
+    </table>
+    <p><strong>Alternatives</strong></p>
+    <ul><li>Authorized log maintenance.</li><li>A backup or management script cleared logs.</li></ul>
+    <p><strong>Recommendations</strong></p>
+    <ul><li>Collect the same window from WEF, SIEM, EDR, or a backup.</li></ul>
+    <p><strong>ATT&amp;CK:</strong> T1070.001</p>
+  </section>
+  
+
+  <h2 id="source-inventory">Source inventory</h2>
+  <table>
+    <caption>Source trust inventory</caption>
+    <thead><tr>
+      <th scope="col">Source</th><th scope="col">Kind</th><th scope="col">Channel</th>
+      <th scope="col">State</th><th scope="col">Reasons</th><th scope="col">Events</th>
+      <th scope="col">First</th><th scope="col">Last</th><th scope="col">Parse errors</th>
+    </tr></thead>
+    <tbody>
+    
+      <tr>
+        <td id="source-auditpol">auditpol</td><td>auditpol_csv</td><td></td>
+        <td>trusted</td><td></td><td>0</td>
+        <td></td>
+        <td></td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td id="source-channels">channels</td><td>channels_json</td><td></td>
+        <td>trusted</td><td></td><td>0</td>
+        <td></td>
+        <td></td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td id="source-evtx-powershell">evtx-powershell</td><td>evtx_xml</td><td>Microsoft-Windows-PowerShell/Operational</td>
+        <td>trusted</td><td></td><td>1</td>
+        <td>2026-11-30T02:00:00Z</td>
+        <td>2026-11-30T02:00:00Z</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td id="source-evtx-security">evtx-security</td><td>evtx_xml</td><td>Security</td>
+        <td>suppressed</td><td>clear_event:1102</td><td>2</td>
+        <td>2026-11-30T01:59:00Z</td>
+        <td>2026-11-30T02:11:00Z</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td id="source-evtx-sysmon">evtx-sysmon</td><td>evtx_xml</td><td>Microsoft-Windows-Sysmon/Operational</td>
+        <td>trusted</td><td></td><td>1</td>
+        <td>2026-11-30T02:00:00Z</td>
+        <td>2026-11-30T02:00:00Z</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td id="source-evtx-system">evtx-system</td><td>evtx_xml</td><td>System</td>
+        <td>trusted</td><td></td><td>1</td>
+        <td>2026-11-30T02:00:00Z</td>
+        <td>2026-11-30T02:00:00Z</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td id="source-host">host</td><td>host_json</td><td></td>
+        <td>trusted</td><td></td><td>0</td>
+        <td></td>
+        <td></td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td id="source-interop-events">interop-events</td><td>jsonl_events</td><td></td>
+        <td>trusted</td><td></td><td>1</td>
+        <td>2026-11-30T02:00:00Z</td>
+        <td>2026-11-30T02:00:00Z</td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td id="source-prefetch">prefetch</td><td>file_listing_json</td><td></td>
+        <td>trusted</td><td></td><td>0</td>
+        <td></td>
+        <td></td>
+        <td>0</td>
+      </tr>
+    
+      <tr>
+        <td id="source-registry">registry</td><td>reg_text</td><td></td>
+        <td>trusted</td><td></td><td>0</td>
+        <td></td>
+        <td></td>
+        <td>0</td>
+      </tr>
+    
+    </tbody>
+  </table>
+
+  <h2 id="expectations">Expectations</h2>
+  <table>
+    <caption>Expectation results</caption>
+    <thead><tr><th scope="col">ID</th><th scope="col">Status</th><th scope="col">Expected</th><th scope="col">Found</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+    
+      <tr>
+        <td>EXP-PROC-4688</td><td>not_applicable</td><td>applicable facts</td><td>conditions not met</td>
+        <td>applies_when is false</td>
+      </tr>
+    
+      <tr>
+        <td>EXP-PS-4104-WINPS</td><td>not_applicable</td><td>applicable facts</td><td>conditions not met</td>
+        <td>applies_when is false</td>
+      </tr>
+    
+      <tr>
+        <td>EXP-PS-4104-CORE</td><td>not_applicable</td><td>applicable facts</td><td>conditions not met</td>
+        <td>applies_when is false</td>
+      </tr>
+    
+      <tr>
+        <td>EXP-SYSMON-1</td><td>not_applicable</td><td>applicable facts</td><td>conditions not met</td>
+        <td>applies_when is false</td>
+      </tr>
+    
+      <tr>
+        <td>EXP-SEC-RETENTION</td><td>not_applicable</td><td>applicable facts</td><td>conditions not met</td>
+        <td>applies_when is false</td>
+      </tr>
+    
+      <tr>
+        <td>EXP-SEC-END</td><td>not_applicable</td><td>applicable facts</td><td>conditions not met</td>
+        <td>applies_when is false</td>
+      </tr>
+    
+      <tr>
+        <td>EXP-SYS-END</td><td>not_applicable</td><td>applicable facts</td><td>conditions not met</td>
+        <td>applies_when is false</td>
+      </tr>
+    
+      <tr>
+        <td>EXP-AUDIT-PROC</td><td>not_applicable</td><td>applicable facts</td><td>conditions not met</td>
+        <td>applies_when is false</td>
+      </tr>
+    
+      <tr>
+        <td>EXP-COLLECT-SECURITY</td><td>satisfied</td><td>expected evidence</td><td>all required sources present</td>
+        <td>required sources found</td>
+      </tr>
+    
+      <tr>
+        <td>EXP-COLLECT-CONFIG</td><td>satisfied</td><td>expected evidence</td><td>all required sources present</td>
+        <td>required sources found</td>
+      </tr>
+    
+    </tbody>
+  </table>
+
+  <h2 id="coverage">Coverage</h2>
+  <table>
+    <caption>Capability coverage</caption>
+    <thead><tr><th scope="col">Capability</th><th scope="col">State</th><th scope="col">Sources</th><th scope="col">Limits</th></tr></thead>
+    <tbody>
+    
+      <tr>
+        <td>process_execution</td><td>blind</td><td>evtx-security; evtx-sysmon; prefetch</td>
+        <td><a href="#finding-LAC-EV-001:1c3e85b591ca">LAC-EV-001:1c3e85b591ca</a></td>
+      </tr>
+    
+      <tr>
+        <td>powershell_execution</td><td>blind</td><td>evtx-powershell</td>
+        <td></td>
+      </tr>
+    
+      <tr>
+        <td>logon_activity</td><td>partial</td><td>evtx-security</td>
+        <td><a href="#finding-LAC-EV-001:1c3e85b591ca">LAC-EV-001:1c3e85b591ca</a></td>
+      </tr>
+    
+      <tr>
+        <td>service_installation</td><td>blind</td><td>evtx-system; evtx-security</td>
+        <td></td>
+      </tr>
+    
+      <tr>
+        <td>log_integrity</td><td>observed</td><td>evtx-security; evtx-system</td>
+        <td><a href="#finding-LAC-EV-001:1c3e85b591ca">LAC-EV-001:1c3e85b591ca</a></td>
+      </tr>
+    
+      <tr>
+        <td>file_creation</td><td>blind</td><td>evtx-sysmon</td>
+        <td></td>
+      </tr>
+    
+    </tbody>
+  </table>
+
+  <h2 id="method">Method and limitations</h2>
+  <p>Tool: lacuna 0.4.0.dev0</p>
+  <p>Catalog: 1 (SHA-256 5136af027f26a3ab011085b3fb92a349dbcfbfad7456c16788aaa186a19fc2dd)</p>
+  <ul>
+  <li>Heuristic rules; see the Domain model and limitations in the Lacuna handbook (§15).</li>
+  </ul>
+
+  <h2>Reproduction</h2>
+  <pre>lacuna analyze &lt;bundle&gt; -o out --now 2026-11-30T12:00:00Z</pre>
+</body>
+</html>

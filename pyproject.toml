@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lacuna-dfir"
-version = "0.1.0"
+version = "0.4.0.dev0"
 description = "Evidence trust analysis for Windows DFIR bundles"
 readme = "README.md"
 license = "Apache-2.0"
@@ -25,6 +25,9 @@ dev = [
   "mypy",
   "types-PyYAML",
 ]
+packaging = [
+  "pyinstaller==6.22.3",
+]
 
 [project.scripts]
 lacuna = "lacuna.cli:main"
@@ -44,9 +47,9 @@ include = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["project/tests"]
 addopts = "-ra --import-mode=importlib"
-pythonpath = ["tests"]
+pythonpath = ["project/tests", "scripts/release"]
 markers = [
   "windows: requires Windows",
   "slow: takes longer than the default test suite",
@@ -67,4 +70,4 @@ disallow_untyped_defs = true
 warn_return_any = true
 no_implicit_optional = true
 check_untyped_defs = true
-exclude = ["tests"]
+exclude = ["project/tests"]

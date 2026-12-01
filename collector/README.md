@@ -21,3 +21,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\LacunaCollect.ps1 `
 
 The script creates only `manifest.json` and files below `sources/`. It does not
 change audit policy, event logs, services, registry values, or other host state.
+
+Event exports default to at most 200,000 records per channel. The collector
+queries one additional event to detect truncation, writes no more than the
+configured limit, and records `record_count`, `max_events_per_channel`, and
+`collection_truncated` in each event source's manifest metadata. A truncated
+channel is still exported, but Lacuna marks it degraded and reports
+LAC-EV-015. Query failures are recorded as missing sources rather than as empty
+or complete logs.
+
+A filtered no-match triggers a one-event unfiltered access probe. Unexpected
+access errors, or an empty probe despite a nonzero/unknown channel record count,
+are recorded as collection failures rather than successful empty exports.

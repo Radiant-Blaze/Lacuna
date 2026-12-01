@@ -2,85 +2,73 @@
 
 **Evidence trust analysis for Windows DFIR.**
 
-Lacuna checks whether a Windows evidence bundle can support a reliable timeline: whether sources were collected and intact, covered the investigation window, and should contain evidence given the available configuration and activity. It runs offline, verifies bundle hashes, inventories sources, evaluates expectations, and emits evidence-linked findings. It complements extraction and timeline tools; it does not replace them.
+Lacuna verifies evidence bundles, assesses whether each source is intact and
+covers the investigation window, evaluates what telemetry should exist, and
+produces evidence-linked findings. It runs offline and complements collection,
+extraction, and timeline tools. It does not decide whether a host is
+compromised or clean.
 
-## Status: v0.1.0
+## Status
 
-The implemented v0.1 surface supports seven source kinds, 14 finding types, 10 expectations, three report formats (JSON, Markdown, and self-contained HTML), and a read-only PowerShell collector for Windows. Findings describe evidence limits and collection state; they do not claim compromise or intent.
+Current development baseline: `0.4.0.dev0`; this is not a public release.
+Phase 1 was accepted with documented deviations. Windows 10 and non-English
+Windows UI compatibility remain unverified. V05–V10 and their current status
+are tracked in the [roadmap](project/docs/roadmap.md).
 
 ## Install
 
-Python 3.11 or newer is required. For development:
+Python 3.11+ and `uv` are required for development:
 
 ```powershell
 uv sync --dev
 ```
 
-For an installable wheel, build and install the v0.1.0 artifact with:
+The analyzer works offline on Windows and Linux. The read-only collector
+requires Windows PowerShell 5.1. The [handbook](project/docs/handbook.md)
+contains investigator guidance, product contracts, security boundaries, and
+the portable Windows distribution instructions.
+
+## Quick start
+
+Verify a synthetic bundle:
 
 ```powershell
-uv build
-python -m pip install dist/lacuna_dfir-0.1.0-py3-none-any.whl
-```
-
-The analyzer runs on Windows and Linux. The collector requires Windows PowerShell 5.1 and Windows event sources.
-
-## Quickstart
-
-From the repository root, verify the synthetic bundle:
-
-```powershell
-uv run lacuna verify tests/fixtures/bundles/clean_minimal
+uv run lacuna verify project/tests/fixtures/bundles/clean_minimal
 ```
 
 Analyze a synthetic cleared-log bundle with a fixed UTC time:
 
 ```powershell
-uv run lacuna analyze tests/fixtures/bundles/clear_security -o out --format json,md,html --now 2026-11-30T12:00:00Z
+uv run lacuna analyze project/tests/fixtures/bundles/clear_security `
+  -o out --format json,md,html --now 2026-11-30T12:00:00Z
 ```
 
-Open `out/report.html` in a browser. To explain the finding, use its instance ID from `out/report.json`:
-
-```powershell
-uv run lacuna explain out/report.json LAC-EV-001:1c3e85b591ca
-```
+Open `out/report.html`. Use the finding's instance ID with
+`lacuna explain out/report.json INSTANCE_ID` for its evidence and limitations.
 
 On Windows, preview collection without writing files:
 
 ```powershell
-uv run lacuna collect --out lacuna-dry-run --start 2026-11-29T00:00:00Z --end 2026-11-30T00:00:00Z --channels Security,System --dry-run
+uv run lacuna collect --out lacuna-dry-run `
+  --start 2026-11-29T00:00:00Z --end 2026-11-30T00:00:00Z `
+  --channels Security,System --dry-run
 ```
 
-The collector is read-only and records unavailable sources. Collection may require elevation for some Windows channels. Only collect from hosts you own or are authorized to examine.
+Collect only from systems you own or are authorized to examine. Some sources
+require elevation. The collector records unavailable sources; it does not
+change host state.
 
-## What a report tells you
+## Evidence and data handling
 
-Reports show which sources were verified and parsed, which sources cover the investigation window, what expectations were evaluated, where evidence is suppressed or missing, and which events or facts support each finding. They also state what the available evidence cannot support and suggest a next collection step.
+Trust states (`trusted`, `degraded`, `suppressed`, `unavailable`) are distinct
+from coverage states (`observed`, `partial`, `blind`, `not_collected`). Every
+finding cites evidence and explains what it does not establish. Missing data
+is not treated as inactivity.
 
-Lacuna cannot prove a host is compromised or clean, prove that host-generated telemetry is truthful, establish legal admissibility, or replace a timeline explorer. A missing event alone is not evidence that nothing happened.
-
-## Inputs and states
-
-The seven source kinds are EVTX XML, `auditpol /r` CSV, channel-state JSON, host-snapshot JSON, file-listing JSON (Prefetch metadata), targeted registry text exports, and normalized JSONL events. See [the bundle contract](docs/04-bundle-format.md).
-
-| Source trust | Meaning |
-|---|---|
-| `trusted` | Collected, parsed, covers the assessed window, and has no integrity finding. |
-| `degraded` | Present, but parsing, coverage, or integrity limits reduce its use. |
-| `suppressed` | Evidence shows a source was cleared or stopped for an interval. |
-| `unavailable` | Missing, unparseable, or not verified. |
-
-Coverage is reported as observed, partial, blind, or not collected, with reasons. Expectation results can be satisfied, unsatisfied, indeterminate, or not applicable.
-
-## Limitations and data handling
-
-- v0.1 reads text exports; it does not parse binary EVTX files or registry hives.
-- Manifests are not signed. Hashes detect changes against the manifest, not a forged bundle whose files and manifest were rewritten together.
-- Reports may contain hostnames, usernames, SIDs, and host-internal paths. There is no automatic redaction.
-- Findings are source-centric heuristics and can be wrong; review evidence and alternatives.
-- Lacuna makes no legal admissibility claim and does not certify chain of custody.
-
-The analyzer performs no network access or telemetry. The collector is read-only. For hostile bundles, use an isolated environment. More detail is in [known risks](docs/11-risks.md) and [the security model](docs/08-security.md).
+Hashes establish consistency with a manifest, not authenticity. Reports may
+contain hostnames, usernames, SIDs, paths, and short evidence excerpts; handle
+them as sensitive case data. Lacuna has no automatic redaction and makes no
+legal-admissibility claim. Do not commit real evidence or private-data hashes.
 
 ## Development
 
@@ -90,7 +78,10 @@ uv run ruff check .
 uv run mypy src
 ```
 
-On Windows, the collector smoke test is in `collector/tests/smoke.ps1`. See [the user guide](docs/user-guide.md), [design notes](docs/design-notes.md), and specifications in `docs/`.
+All tests and synthetic fixtures are under [`project/tests/`](project/tests/).
+The [handbook](project/docs/handbook.md) is the consolidated reference; the
+[roadmap](project/docs/roadmap.md) is the only milestone plan, task board, and
+backlog. Milestone evidence and the report template are under [`reports/`](reports/).
 
 ## License
 
