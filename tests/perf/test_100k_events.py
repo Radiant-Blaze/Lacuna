@@ -1,4 +1,5 @@
 import json
+import os
 import time
 import tracemalloc
 from datetime import UTC, datetime, timedelta
@@ -8,6 +9,47 @@ import pytest
 from fixtures.builders import BundleBuilder, EventSpec, FileSpec
 
 from lacuna.cli import main
+
+
+def _peak_rss_bytes() -> int:
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        class ProcessMemoryCounters(ctypes.Structure):
+            _fields_ = [
+                ("cb", ctypes.c_ulong),
+                ("PageFaultCount", ctypes.c_ulong),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        counters = ProcessMemoryCounters()
+        counters.cb = ctypes.sizeof(counters)
+        ctypes.windll.kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        process = ctypes.windll.kernel32.GetCurrentProcess()
+        get_memory_info = ctypes.windll.psapi.GetProcessMemoryInfo
+        get_memory_info.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(ProcessMemoryCounters),
+            wintypes.DWORD,
+        ]
+        get_memory_info.restype = wintypes.BOOL
+        if not get_memory_info(
+            process, ctypes.byref(counters), counters.cb
+        ):
+            raise OSError("GetProcessMemoryInfo failed")
+        return int(counters.PeakWorkingSetSize)
+
+    import resource
+
+    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024)
 
 
 @pytest.mark.slow
@@ -77,6 +119,8 @@ def test_100k_event_bundle_performance_and_determinism(tmp_path: Path) -> None:
     assert memory_result == 0
     assert elapsed < 20, f"100k events took {elapsed:.2f}s (20s safety bound)"
     assert peak_bytes < 1024**3
+    peak_rss = _peak_rss_bytes()
+    assert peak_rss < 1024**3
     assert (
         main(
             [
@@ -98,5 +142,6 @@ def test_100k_event_bundle_performance_and_determinism(tmp_path: Path) -> None:
     assert all(finding["evidence"] for finding in document["findings"])
     print(
         f"100k events: {elapsed:.2f}s, {100_000 / elapsed:.0f} events/s, "
-        f"Python peak {peak_bytes / 1024**2:.1f} MiB"
+        f"Python peak {peak_bytes / 1024**2:.1f} MiB, "
+        f"process peak RSS {peak_rss / 1024**2:.1f} MiB"
     )

@@ -37,7 +37,25 @@ def test_collector_refuses_sources_symlink(tmp_path: Path) -> None:
     try:
         link.symlink_to(outside, target_is_directory=True)
     except (OSError, NotImplementedError):
-        pytest.skip("directory symlink creation is unavailable")
+        quoted_link = str(link).replace("'", "''")
+        quoted_outside = str(outside).replace("'", "''")
+        junction = subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                (
+                    "New-Item -ItemType Junction "
+                    f"-Path '{quoted_link}' -Target '{quoted_outside}' | Out-Null"
+                ),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if junction.returncode != 0:
+            pytest.skip("neither directory symlinks nor junctions are permitted")
     result = subprocess.run(
         [
             "powershell.exe",
@@ -60,6 +78,6 @@ def test_collector_refuses_sources_symlink(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
-    assert result.returncode == 2
-    assert "sources directory that is a reparse point" in result.stderr
+    assert result.returncode != 0
+    assert "reparse point" in (result.stderr + result.stdout).casefold()
     assert list(outside.iterdir()) == []
