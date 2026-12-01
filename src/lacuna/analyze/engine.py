@@ -304,7 +304,7 @@ def _source_assessments(
     ctx: AnalysisContext, findings: tuple[Finding, ...]
 ) -> tuple[SourceAssessment, ...]:
     reasons_by_source: dict[str, set[str]] = {
-        source_id: set() for source_id in ctx.bundle.manifest.sources
+        source.id: set() for source in ctx.bundle.manifest.sources
     }
     states: dict[str, str] = {source_id: "trusted" for source_id in reasons_by_source}
     for finding in findings:
