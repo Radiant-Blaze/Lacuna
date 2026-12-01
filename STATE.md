@@ -21,7 +21,7 @@ Copy-paste workflow: `prompts/README.md`, `prompts/MASTER-PROMPT.md`, and
 | W1 | A4 | PowerShell collector | PASS | `agent/A4-collector` / `952ee7c`, merged to master | `reports/A4.md` | G1 | `uv run pytest tests/collector -q` (2 passed); PowerShell 5.1 dry-run/smoke verification passed |
 | W2 | A3 | CLI, JSON/MD/HTML reports | PASS | `agent/A3-surface` / `c2ebc88`, report `e3dbdf9`, merged to master | `reports/A3.md` | G2 | `uv run pytest tests/unit/report tests/integration/cli -q` (10 passed); clear-security analyze produced JSON/MD/HTML; JSON parsed with `python -m json.tool`; HTML passed CSP/no-script/no-external-asset scan; two fixed-`--now` runs produced identical SHA-256 hashes for all three reports |
 | W3 | A5 | Security, performance, golden tests | PASS | `agent/A5-hardening` / `67d50ac`, merged to master | `reports/A5.md` | G3 | Independent verifier PASS on commit `67d50ac`; Windows: `pytest -q` (88 passed, 2 skipped), scoped security/perf/golden (29 passed, 1 skipped), Ruff/mypy passed; Linux/WSL: full (89 passed, 1 Windows-only skip), scoped (29 passed, 1 skip), Ruff/mypy passed; 100k events 3.76s, 137.2 MiB traced Python peak, 372.6 MiB RSS; clean and clear golden determinism verified |
-| W4 | A6 | Release surface | TODO | — | `reports/A6.md` | — | — |
+| W4 | A6 | Release surface | PASS | `agent/A6-release` / `dda3ac3`, merged to master | `reports/A6.md` | G4 | Independent verifier PASS on `dda3ac3`; `uv sync --dev`; full pytest 88 passed, 2 skipped; Ruff/mypy passed; `uv build` succeeded; fresh wheel install passed help/version/analyze/collect dry-run; wheel and sdist contain collector/catalog/template; README quickstart verified |
 | W5 | A7 | Independent review | TODO | — | `reports/review.md` | — | — |
 
 Status values: `TODO`, `RUNNING`, `BLOCKED`, `DONE` (agent claim), `PASS`
@@ -82,12 +82,12 @@ Status values: `TODO`, `RUNNING`, `BLOCKED`, `DONE` (agent claim), `PASS`
 
 ### G4 — Release (after A6)
 
-- [ ] Fresh virtual environment installs the wheel; `lacuna --help` works.
-- [ ] README commands match the implemented CLI.
-- [ ] `LICENSE`, `CHANGELOG.md`, and user guide exist.
-- [ ] Repository contains no bundle, secret, personal path, or hostname from a
+- [x] Fresh virtual environment installs the wheel; `lacuna --help` works.
+- [x] README commands match the implemented CLI.
+- [x] `LICENSE`, `CHANGELOG.md`, and user guide exist.
+- [x] Repository contains no bundle, secret, personal path, or hostname from a
       real machine.
-- [ ] `uv build` succeeds; wheel includes catalog and HTML template data.
+- [x] `uv build` succeeds; wheel includes catalog and HTML template data.
 
 ### G5 — Review (after A7)
 
