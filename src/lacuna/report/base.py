@@ -1,6 +1,8 @@
+import os
 from pathlib import Path
 from typing import Protocol
 
+from lacuna.errors import UsageError
 from lacuna.model.report import AnalysisReport
 
 
@@ -17,4 +19,58 @@ def write_reports(
     *,
     bundle_root: Path,
 ) -> dict[str, Path]:
-    raise NotImplementedError("report writers are implemented by A3")
+    """Render reports atomically, refusing output locations inside a bundle."""
+    bundle = bundle_root.resolve(strict=True)
+    out = out_dir.resolve()
+    try:
+        out.relative_to(bundle)
+    except ValueError:
+        pass
+    else:
+        raise UsageError("output directory must not be inside the bundle")
+
+    if out_dir.is_symlink():
+        raise UsageError("output directory must not be a symlink")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if out_dir.is_symlink():
+        raise UsageError("output directory must not be a symlink")
+
+    from lacuna.report.html import HtmlReportWriter
+    from lacuna.report.json_report import JsonReportWriter
+    from lacuna.report.markdown import MarkdownReportWriter
+
+    writers: dict[str, tuple[ReportWriter, str]] = {
+        "json": (JsonReportWriter(), "report.json"),
+        "md": (MarkdownReportWriter(), "report.md"),
+        "html": (HtmlReportWriter(), "report.html"),
+    }
+    staged: dict[str, tuple[Path, str]] = {}
+    for format_name in formats:
+        if format_name not in writers:
+            raise UsageError(f"unsupported report format: {format_name}")
+        writer, filename = writers[format_name]
+        target = out_dir / filename
+        if (target.exists() or target.is_symlink()) and (
+            target.is_symlink() or not target.is_file()
+        ):
+            raise UsageError(f"report target is not a regular file: {target}")
+        staged[format_name] = (target, writer.render(report))
+
+    result: dict[str, Path] = {}
+    temp_paths: list[Path] = []
+    try:
+        for format_name in formats:
+            target, content = staged[format_name]
+            temp = out_dir / f"{target.name}.tmp.{os.getpid()}"
+            temp.write_text(content, encoding="utf-8", newline="\n")
+            temp_paths.append(temp)
+        for format_name in formats:
+            target, _ = staged[format_name]
+            temp = out_dir / f"{target.name}.tmp.{os.getpid()}"
+            os.replace(temp, target)
+            result[format_name] = target
+    finally:
+        for temp in temp_paths:
+            if temp.exists():
+                temp.unlink()
+    return result

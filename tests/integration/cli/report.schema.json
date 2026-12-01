@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema",
+    "tool",
+    "generated_utc",
+    "bundle",
+    "summary",
+    "sources",
+    "findings",
+    "expectations",
+    "coverage",
+    "method",
+    "warnings"
+  ],
+  "properties": {
+    "schema": {"const": "lacuna.report/1"},
+    "tool": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"type": "string"},
+        "version": {"type": "string"}
+      }
+    },
+    "generated_utc": {"type": "string"},
+    "bundle": {"type": "object"},
+    "summary": {"type": "object"},
+    "sources": {"type": "array"},
+    "findings": {"type": "array"},
+    "expectations": {"type": "array"},
+    "coverage": {"type": "array"},
+    "method": {"type": "object"},
+    "warnings": {"type": "array"}
+  },
+  "additionalProperties": false
+}
