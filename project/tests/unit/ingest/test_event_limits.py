@@ -90,33 +90,21 @@ def _build_limited_absence_bundle(root: Path, *, limited: bool) -> Path:
 def test_capped_security_absence_is_indeterminate_not_unsatisfied(
     tmp_path: Path,
 ) -> None:
-    limited_path = _build_limited_absence_bundle(
-        tmp_path / "limited", limited=True
-    )
-    complete_path = _build_limited_absence_bundle(
-        tmp_path / "complete", limited=False
-    )
+    limited_path = _build_limited_absence_bundle(tmp_path / "limited", limited=True)
+    complete_path = _build_limited_absence_bundle(tmp_path / "complete", limited=False)
     _, limited_report = _analyze(limited_path, Limits())
     _, complete_report = _analyze(complete_path, Limits())
 
     limited_expectation = next(
-        item
-        for item in limited_report.expectations
-        if item.id == "EXP-PROC-4688"
+        item for item in limited_report.expectations if item.id == "EXP-PROC-4688"
     )
     complete_expectation = next(
-        item
-        for item in complete_report.expectations
-        if item.id == "EXP-PROC-4688"
+        item for item in complete_report.expectations if item.id == "EXP-PROC-4688"
     )
     assert limited_expectation.status == "indeterminate"
     assert complete_expectation.status == "unsatisfied"
-    assert "LAC-EV-007" not in {
-        item.finding_id for item in limited_report.findings
-    }
-    assert "LAC-EV-007" in {
-        item.finding_id for item in complete_report.findings
-    }
+    assert "LAC-EV-007" not in {item.finding_id for item in limited_report.findings}
+    assert "LAC-EV-007" in {item.finding_id for item in complete_report.findings}
 
 
 def _analyze(bundle_path: Path, limits: Limits):
@@ -199,9 +187,7 @@ def test_zero_aggregate_capacity_is_explicit_and_does_not_keep_events(
     assert ingested.events == ()
     assert all(source.stats.events == 0 for source in ingested.sources.values())
     assert {item.finding_id for item in report.findings} >= {"LAC-EV-015", "LAC-EV-013"}
-    assert all(
-        item.affected_sources for item in report.findings if item.finding_id == "LAC-EV-015"
-    )
+    assert all(item.affected_sources for item in report.findings if item.finding_id == "LAC-EV-015")
 
 
 def test_per_source_cap_skips_malformed_rows_and_reports_partial_jsonl(

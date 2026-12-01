@@ -27,7 +27,7 @@ class AuditpolCsvParser:
     def parse(self, source: SourceRef, path: Path, ctx: ParseContext) -> ParseResult:
         result = ParseResult()
         try:
-            data = read_source_bytes(path, ctx.limits)
+            data = read_source_bytes(path, ctx.limits, source=source)
             text = decode_text(data, kind="csv")
             stream = io.StringIO(text, newline="")
             csv.field_size_limit(ctx.limits.field_chars)
@@ -88,7 +88,7 @@ class AuditpolCsvParser:
                 return "disabled"
             if "success" in lowered or "failure" in lowered:
                 return "enabled"
-            return "disabled"
+            return "unknown"
 
         if usable == 0:
             result.warnings.append(

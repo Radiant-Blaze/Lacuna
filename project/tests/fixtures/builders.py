@@ -67,9 +67,7 @@ class FileSpec:
 
 
 def _json_bytes(value: Any) -> bytes:
-    return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode(
-        "utf-8"
-    )
+    return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
 
 def _timestamp(value: datetime) -> str:
@@ -91,9 +89,7 @@ class BundleBuilder:
         self.root = Path(root)
         self.bundle_id = bundle_id
         self.created_utc = ensure_utc(created_utc)
-        self.window = (
-            (ensure_utc(window[0]), ensure_utc(window[1])) if window is not None else None
-        )
+        self.window = (ensure_utc(window[0]), ensure_utc(window[1])) if window is not None else None
         self.host = dict(
             host
             or {
@@ -170,8 +166,7 @@ class BundleBuilder:
             event_data: list[str] = []
             if event.user is not None:
                 event_data.append(
-                    "<Data Name=\"TargetUserName\">"
-                    f"{xml.sax.saxutils.escape(event.user)}</Data>"
+                    f'<Data Name="TargetUserName">{xml.sax.saxutils.escape(event.user)}</Data>'
                 )
             for name, value in sorted(event.fields.items()):
                 event_data.append(
@@ -656,8 +651,8 @@ def make_clean_bundle(root: Path) -> Path:
     )
     builder.add_reg_text(
         "registry",
-        'Windows Registry Editor Version 5.00\n\n'
-        '[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging]\n'
+        "Windows Registry Editor Version 5.00\n\n"
+        "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging]\n"
         '"EnableScriptBlockLogging"=dword:00000001\n',
     )
     builder.add_jsonl(
@@ -713,9 +708,7 @@ def _add_minimal_sources(builder: BundleBuilder, *, clear_security: bool) -> Non
             ChannelSpec("Microsoft-Windows-PowerShell/Operational"),
         ]
     )
-    builder.add_host(
-        services=[{"name": "Sysmon64", "state": "Running", "start_mode": "Automatic"}]
-    )
+    builder.add_host(services=[{"name": "Sysmon64", "state": "Running", "start_mode": "Automatic"}])
     builder.add_file_listing(
         "prefetch",
         "prefetch",

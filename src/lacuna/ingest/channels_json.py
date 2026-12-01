@@ -2,26 +2,11 @@ from pathlib import Path
 from typing import Any
 
 from lacuna.ingest._decode import ParseError, read_json
+from lacuna.ingest._names import channel_slug
 from lacuna.ingest.base import ParseContext, ParseResult
 from lacuna.model.bundle import SourceRef
 from lacuna.model.events import ParseWarning
 from lacuna.util.time import parse_utc
-
-
-def channel_slug(name: str) -> str:
-    slug = "".join(char.lower() if char.isascii() and char.isalnum() else "_" for char in name)
-    collapsed: list[str] = []
-    previous_underscore = False
-    for char in slug:
-        if char == "_":
-            if not previous_underscore:
-                collapsed.append(char)
-            previous_underscore = True
-        else:
-            collapsed.append(char)
-            previous_underscore = False
-    return "".join(collapsed).strip("_")
-
 
 _ALIASES = {
     "Security": ("security", "security"),
@@ -45,7 +30,7 @@ class ChannelsJsonParser:
     def parse(self, source: SourceRef, path: Path, ctx: ParseContext) -> ParseResult:
         result = ParseResult()
         try:
-            value = read_json(path, ctx.limits)
+            value = read_json(path, ctx.limits, source=source)
         except (ParseError, ValueError) as exc:
             result.warnings.append(
                 ParseWarning(source.id, "malformed_json", str(exc), None, "error")

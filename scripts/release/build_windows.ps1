@@ -86,7 +86,6 @@ try {
             '--workpath', $workPath,
             $specPath
         )
-        if ($Offline) { $buildArgs = @('run', '--offline') + $buildArgs[1..($buildArgs.Length - 1)] }
         & uv @buildArgs
         if ($LASTEXITCODE -ne 0) {
             throw "PyInstaller failed with exit code $LASTEXITCODE."

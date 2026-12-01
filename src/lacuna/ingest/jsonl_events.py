@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from lacuna.errors import IntegrityError
 from lacuna.ingest._decode import read_jsonl
 from lacuna.ingest.base import ParseContext, ParseResult
 from lacuna.model.bundle import SourceRef
@@ -15,9 +16,10 @@ class JsonlEventsParser:
     def parse(self, source: SourceRef, path: Path, ctx: ParseContext) -> ParseResult:
         result = ParseResult()
         unknown_keys_warned = False
+        event_count = 0
         ordinal = 0
         try:
-            rows = read_jsonl(path, ctx.limits)
+            rows = read_jsonl(path, ctx.limits, source=source)
             for line_number, value, line_error in rows:
                 if value is None:
                     if line_error:
@@ -146,7 +148,7 @@ class JsonlEventsParser:
                 user = value.get("user")
                 if not isinstance(user, str):
                     user = None
-                if len(result.events) >= ctx.limits.events_per_source:
+                if event_count >= ctx.limits.events_per_source:
                     result.warnings.append(
                         ParseWarning(
                             source.id,
@@ -157,26 +159,31 @@ class JsonlEventsParser:
                         )
                     )
                     break
-                result.events.append(
-                    EvidenceEvent(
-                        event_uid=event_uid(source.id, record_uid),
-                        source_id=source.id,
-                        source_kind=source.kind,
-                        timestamp_utc=timestamp,
-                        timestamp_raw=raw_timestamp,
-                        channel=channel,
-                        provider=provider,
-                        event_code=event_code,
-                        record_id=record_id,
-                        record_uid=record_uid,
-                        computer=computer,
-                        user_sid=None,
-                        user_name=user,
-                        fields=fields,
-                        raw_ref=f"jsonl:{line_number}",
-                        parse_confidence=1.0 if event_code is not None else 0.6,
-                    )
+                event = EvidenceEvent(
+                    event_uid=event_uid(source.id, record_uid),
+                    source_id=source.id,
+                    source_kind=source.kind,
+                    timestamp_utc=timestamp,
+                    timestamp_raw=raw_timestamp,
+                    channel=channel,
+                    provider=provider,
+                    event_code=event_code,
+                    record_id=record_id,
+                    record_uid=record_uid,
+                    computer=computer,
+                    user_sid=None,
+                    user_name=user,
+                    fields=fields,
+                    raw_ref=f"jsonl:{line_number}",
+                    parse_confidence=1.0 if event_code is not None else 0.6,
                 )
+                if ctx.event_sink is None:
+                    result.events.append(event)
+                else:
+                    ctx.event_sink(event)
+                event_count += 1
+        except IntegrityError:
+            raise
         except Exception as exc:
             result.warnings.append(
                 ParseWarning(source.id, "parser_exception", str(exc), None, "error")

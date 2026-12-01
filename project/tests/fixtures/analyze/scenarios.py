@@ -84,8 +84,15 @@ def finding_scenario(
                 )
             ]
         elif finding_id == "LAC-EV-002":
-            sec = [_event(1, 4719, "Security", SubcategoryGuid=PROCESS_GUID,
-                          AuditPolicyChanges="Success removed")]
+            sec = [
+                _event(
+                    1,
+                    4719,
+                    "Security",
+                    SubcategoryGuid=PROCESS_GUID,
+                    AuditPolicyChanges="Success removed",
+                )
+            ]
         elif finding_id == "LAC-EV-003":
             sec = [_event(1, 1100, "Security")]
         elif finding_id == "LAC-EV-004":
@@ -99,8 +106,15 @@ def finding_scenario(
             sec = [make_event(NOW + timedelta(hours=2), 4624, "Security")]
         elif finding_id == "LAC-EV-007":
             sec = [_event(1, 4624, "Security")]
-            sysmon = [_event(2, 1, "Microsoft-Windows-Sysmon/Operational",
-                             Image="C:\\Windows\\System32\\cmd.exe", ProcessId="100")]
+            sysmon = [
+                _event(
+                    2,
+                    1,
+                    "Microsoft-Windows-Sysmon/Operational",
+                    Image="C:\\Windows\\System32\\cmd.exe",
+                    ProcessId="100",
+                )
+            ]
         elif finding_id == "LAC-EV-008":
             sec = [
                 _event(
@@ -125,8 +139,13 @@ def finding_scenario(
                 )
             ]
             sysmon = [
-                _event(h, 1, "Microsoft-Windows-Sysmon/Operational",
-                       Image=f"C:\\Windows\\System32\\app{h}.exe", ProcessId=str(h + 10))
+                _event(
+                    h,
+                    1,
+                    "Microsoft-Windows-Sysmon/Operational",
+                    Image=f"C:\\Windows\\System32\\app{h}.exe",
+                    ProcessId=str(h + 10),
+                )
                 for h in (3, 4, 5, 6)
             ]
         elif finding_id == "LAC-EV-011":
@@ -135,14 +154,13 @@ def finding_scenario(
             channels[0] = ChannelSpec("Security", is_enabled=False, last_write_utc=END)
             sec = [_event(2, 4624, "Security")]
         elif finding_id == "LAC-EV-013":
-            builder.add_raw_source("evtx-security", "evtx_xml", "sources/evtx-security.xml",
-                                   b"<Events><Event>")
+            builder.add_raw_source(
+                "evtx-security", "evtx_xml", "sources/evtx-security.xml", b"<Events><Event>"
+            )
         elif finding_id == "LAC-EV-014" or finding_id == "LAC-EV-015":
             sec = [_event(2, 4624, "Security")]
 
-    if (finding_id != "LAC-EV-011" or negative) and (
-        finding_id != "LAC-EV-013" or negative
-    ):
+    if (finding_id != "LAC-EV-011" or negative) and (finding_id != "LAC-EV-013" or negative):
         builder.add_evtx(
             "evtx-security",
             "Security",
@@ -156,9 +174,7 @@ def finding_scenario(
     if finding_id != "LAC-EV-011" or negative:
         builder.add_evtx("evtx-system", "System", system)
     builder.add_evtx("evtx-sysmon", "Microsoft-Windows-Sysmon/Operational", sysmon)
-    builder.add_evtx(
-        "evtx-powershell", "Microsoft-Windows-PowerShell/Operational", powershell
-    )
+    builder.add_evtx("evtx-powershell", "Microsoft-Windows-PowerShell/Operational", powershell)
     builder.add_auditpol(audit)
     builder.add_channels(channels)
     builder.add_host(

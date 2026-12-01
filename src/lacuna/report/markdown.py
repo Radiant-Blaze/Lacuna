@@ -1,17 +1,35 @@
+import re
+
 from lacuna.model.report import AnalysisReport
-from lacuna.security.text import excerpt, strip_ansi, strip_control
+from lacuna.security.text import excerpt
 from lacuna.util.time import format_utc
+
+_SCHEME = re.compile(r"(?i)\b(https?|ftp|mailto|javascript|data|vbscript|file):")
+_WWW = re.compile(r"(?i)\bwww\.")
+_EMAIL = re.compile(r"(?i)\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+
+
+def _neutralize_autolinks(value: str) -> str:
+    value = _SCHEME.sub(r"\1&#58;", value)
+    value = _WWW.sub("www&#46;", value)
+    return _EMAIL.sub(lambda match: match.group().replace("@", "&#64;"), value)
 
 
 def _text(value: object, limit: int = 300) -> str:
-    return excerpt(str(value), limit).replace("<", "&lt;").replace(">", "&gt;")
+    text = excerpt(str(value), limit).replace("<", "&lt;").replace(">", "&gt;")
+    for char in ("\\", "[", "]", "(", ")", "*", "_", "#", "`"):
+        text = text.replace(char, "\\" + char)
+    return _neutralize_autolinks(text)
 
 
 def _cell(value: object) -> str:
-    text = strip_control(strip_ansi(str(value))).replace("|", "\\|").replace("`", "\\`")
+    text = excerpt(str(value), 300)
+    for char in ("\\", "[", "]", "(", ")", "*", "_", "#"):
+        text = text.replace(char, "\\" + char)
+    text = text.replace("|", "\\|").replace("`", "\\`")
     text = text.replace("<", "&lt;").replace(">", "&gt;")
     text = text.replace("\r", " ").replace("\n", " ")
-    return text
+    return _neutralize_autolinks(text)
 
 
 class MarkdownReportWriter:
@@ -148,8 +166,8 @@ class MarkdownReportWriter:
                 "",
                 "## Expectations",
                 "",
-                "| ID | Status | Expected | Found | Reason |",
-                "|---|---|---|---|---|",
+                "| ID | Status | Expected | Found | Reason | Finding IDs |",
+                "|---|---|---|---|---|---|",
             ]
         )
         for result in report.expectations:
@@ -163,6 +181,7 @@ class MarkdownReportWriter:
                         result.expected,
                         result.found,
                         result.reason,
+                        "; ".join(result.finding_instance_ids),
                     )
                 )
                 + " |"

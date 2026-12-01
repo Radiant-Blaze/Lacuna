@@ -1,8 +1,8 @@
 from pathlib import Path
 
 from lacuna.ingest._decode import ParseError, decode_text, read_source_bytes
+from lacuna.ingest._names import channel_slug
 from lacuna.ingest.base import ParseContext, ParseResult
-from lacuna.ingest.channels_json import channel_slug
 from lacuna.model.bundle import SourceRef
 from lacuna.model.events import ParseWarning
 
@@ -47,7 +47,7 @@ class RegTextParser:
     def parse(self, source: SourceRef, path: Path, ctx: ParseContext) -> ParseResult:
         result = ParseResult()
         try:
-            data = read_source_bytes(path, ctx.limits)
+            data = read_source_bytes(path, ctx.limits, source=source)
             text = decode_text(data, kind="reg")
         except ParseError as exc:
             result.warnings.append(
@@ -88,7 +88,7 @@ class RegTextParser:
             name_part, value = stripped.split("=", 1)
             name = name_part.strip().strip('"')
             if value.rstrip().endswith("\\"):
-                pending_line = value.rstrip()[:-1]
+                pending_line = stripped[:-1]
                 continue
             key_upper = key.upper()
             policy_match = next(

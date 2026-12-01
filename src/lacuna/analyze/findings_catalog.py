@@ -141,4 +141,14 @@ FINDING_DEFS: dict[str, dict[str, object]] = {
         "references": (),
         "summary_hint": "An integrity issue makes a source unverifiable.",
     },
+    "LAC-EV-015": {
+        "id": "LAC-EV-015",
+        "title": "Event source reached a collection or analysis limit",
+        "category": FindingCategory.COLLECTION,
+        "default_severity": Severity.MEDIUM,
+        "default_confidence": Confidence.HIGH,
+        "attack": (),
+        "references": (),
+        "summary_hint": "A configured event bound caused the source to be incomplete.",
+    },
 }

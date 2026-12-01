@@ -7,6 +7,7 @@ from typing import Any
 import yaml
 
 from lacuna.analyze.base import AnalysisContext
+from lacuna.analyze.partial import limited_sources_for_fact, source_event_limited
 from lacuna.errors import AnalysisError
 from lacuna.model.findings import (
     Confidence,
@@ -147,6 +148,8 @@ def _evaluate_applies(ctx: AnalysisContext, row: dict[str, Any]) -> str:
         if not isinstance(clause, dict) or "fact" not in clause or "op" not in clause:
             raise AnalysisError(f"invalid applies clause for {row.get('id')}")
         fact = ctx.facts.get(clause["fact"])
+        if limited_sources_for_fact(ctx, clause["fact"]):
+            return "indeterminate"
         if fact is None and clause["op"] != "exists":
             return "indeterminate"
         expected = clause.get("value")
@@ -158,6 +161,11 @@ def _evaluate_applies(ctx: AnalysisContext, row: dict[str, Any]) -> str:
 def _fact_result(ctx: AnalysisContext, clauses: list[dict[str, Any]]) -> tuple[str, str]:
     for clause in clauses:
         fact_name = clause.get("fact")
+        if fact_name and limited_sources_for_fact(ctx, fact_name):
+            return "indeterminate", f"{fact_name} is affected by an event-source limit"
+        value_fact = clause.get("value_fact")
+        if isinstance(value_fact, str) and limited_sources_for_fact(ctx, value_fact):
+            return "indeterminate", f"{value_fact} is affected by an event-source limit"
         actual = ctx.facts.get(fact_name) if fact_name else None
         if actual is None:
             return "indeterminate", f"{fact_name} is unavailable"
@@ -229,6 +237,7 @@ def evaluate_expectations(
             if not isinstance(checks, list):
                 raise AnalysisError(f"invalid expect for {expectation.id}")
             satisfied = False
+            limit_uncertain = False
             for check in checks:
                 channel = check.get("channel")
                 code = check.get("event_code")
@@ -238,6 +247,7 @@ def evaluate_expectations(
                 source_present = False
                 source_suppressed = False
                 source_parse_failure = False
+                source_limited = False
                 for source_id, source in ctx.ingested.sources.items():
                     if (
                         source.ref.channel
@@ -252,6 +262,7 @@ def evaluate_expectations(
                             status = "indeterminate"
                             source_parse_failure = True
                             break
+                        source_limited = source_limited or source_event_limited(source)
                 if source_suppressed:
                     status = "indeterminate"
                     reason = "source_suppressed"
@@ -267,12 +278,19 @@ def evaluate_expectations(
                 if count >= check.get("min_count", 1):
                     satisfied = True
                     break
+                if source_limited:
+                    limit_uncertain = True
+                    reason = "source_event_limit"
+                    continue
                 if source_present:
                     status = "unsatisfied"
                     reason = "no matching events"
             if satisfied:
                 status = "satisfied"
                 reason = "matching events found"
+            elif limit_uncertain:
+                status = "indeterminate"
+                reason = "source_event_limit"
         elif kind == "fact_check":
             expect = row.get("expect", {})
             clauses = expect.get("any_of") or expect.get("all_of")

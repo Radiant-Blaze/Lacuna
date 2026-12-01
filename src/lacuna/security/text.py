@@ -1,9 +1,7 @@
 import re
 import unicodedata
 
-_ANSI = re.compile(
-    r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[@-_])"
-)
+_ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[@-_])")
 
 
 def strip_ansi(value: str) -> str:
@@ -11,7 +9,9 @@ def strip_ansi(value: str) -> str:
 
 
 def strip_control(value: str) -> str:
-    return "".join(character for character in value if unicodedata.category(character) != "Cc")
+    return "".join(
+        character for character in value if unicodedata.category(character) not in {"Cc", "Cs"}
+    )
 
 
 def truncate(value: str, max_chars: int) -> str:

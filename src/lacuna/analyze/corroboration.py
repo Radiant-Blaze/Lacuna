@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from lacuna.analyze.base import AnalysisContext
+from lacuna.analyze.partial import source_event_limited
 from lacuna.model.findings import (
     Confidence,
     EvidenceRef,
@@ -30,6 +31,14 @@ def analyze_execution_disagreement(ctx: AnalysisContext) -> tuple[FindingDraft, 
         event for event in ctx.index.by_source("evtx-security") if event.event_code == 4688
     )
     if ctx.facts.get("source.evtx-security.suppressed") is True:
+        return ()
+    if any(
+        source is not None and source_event_limited(source)
+        for source in (
+            ctx.ingested.sources.get("evtx-sysmon"),
+            ctx.ingested.sources.get("evtx-security"),
+        )
+    ):
         return ()
     if ctx.facts.get("config.audit.process_creation") != "enabled" or not security:
         return ()

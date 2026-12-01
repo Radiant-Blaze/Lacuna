@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -6,6 +7,12 @@ from lacuna.errors import AnalysisError
 from lacuna.model.report import AnalysisReport
 from lacuna.security.text import excerpt
 from lacuna.util.time import format_utc
+
+_SAFE_ANCHOR = re.compile(r"[A-Za-z][A-Za-z0-9_.:-]{0,127}\Z")
+
+
+def _safe_html_text(value: object) -> object:
+    return excerpt(value, 300) if isinstance(value, str) else value
 
 
 class HtmlReportWriter:
@@ -20,6 +27,7 @@ class HtmlReportWriter:
         environment = Environment(
             loader=FileSystemLoader(str(template_dir)),
             autoescape=select_autoescape(enabled_extensions=("j2",)),
+            finalize=_safe_html_text,
         )
         template = environment.get_template("report.html.j2")
         host_name = excerpt(str(report.host.get("name") or "unknown"), 200)
@@ -45,6 +53,16 @@ class HtmlReportWriter:
             window_text=window_text,
             findings_by_severity=findings_by_severity,
             sources_by_state=sources_by_state,
+            source_ids={
+                source.source_id
+                for source in report.sources
+                if _SAFE_ANCHOR.fullmatch(source.source_id)
+            },
+            finding_ids={
+                finding.instance_id
+                for finding in report.findings
+                if _SAFE_ANCHOR.fullmatch(finding.instance_id)
+            },
             format_utc=format_utc,
             excerpt=excerpt,
         )

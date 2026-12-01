@@ -1,4 +1,5 @@
 import os
+import tempfile
 from pathlib import Path
 from typing import Protocol
 
@@ -58,15 +59,26 @@ def write_reports(
 
     result: dict[str, Path] = {}
     temp_paths: list[Path] = []
+    staged_paths: dict[str, Path] = {}
     try:
         for format_name in formats:
             target, content = staged[format_name]
-            temp = out_dir / f"{target.name}.tmp.{os.getpid()}"
-            temp.write_text(content, encoding="utf-8", newline="\n")
-            temp_paths.append(temp)
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                newline="\n",
+                prefix=f".{target.name}.",
+                suffix=".tmp",
+                dir=out_dir,
+                delete=False,
+            ) as stream:
+                temp = Path(stream.name)
+                temp_paths.append(temp)
+                staged_paths[format_name] = temp
+                stream.write(content)
         for format_name in formats:
             target, _ = staged[format_name]
-            temp = out_dir / f"{target.name}.tmp.{os.getpid()}"
+            temp = staged_paths[format_name]
             os.replace(temp, target)
             result[format_name] = target
     finally:

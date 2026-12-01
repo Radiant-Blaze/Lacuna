@@ -114,9 +114,7 @@ class EventIndex:
         left = bisect_left(times, start) if start is not None else 0
         right = bisect_right(times, end) if end is not None else len(times)
         if channel is not None and event_code is not None:
-            return sum(
-                event.event_code == event_code for event in candidates[left:right]
-            )
+            return sum(event.event_code == event_code for event in candidates[left:right])
         return max(0, right - left)
 
     def first(self, source_id: str) -> EvidenceEvent | None:
@@ -139,7 +137,5 @@ class EventIndex:
         left = bisect_left(self._all_times, start)
         right = bisect_right(self._all_times, end)
         return tuple(
-            event
-            for event in self._events[left:right]
-            if event.source_id != exclude_source
+            event for event in self._events[left:right] if event.source_id != exclude_source
         )

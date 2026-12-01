@@ -36,9 +36,7 @@ class FactStore:
     _facts: Mapping[str, Fact]
     _conflicts: tuple[FactConflict, ...]
 
-    def __init__(
-        self, facts: Mapping[str, Fact], conflicts: tuple[FactConflict, ...] = ()
-    ) -> None:
+    def __init__(self, facts: Mapping[str, Fact], conflicts: tuple[FactConflict, ...] = ()) -> None:
         object.__setattr__(self, "_facts", MappingProxyType(dict(facts)))
         object.__setattr__(self, "_conflicts", tuple(conflicts))
 

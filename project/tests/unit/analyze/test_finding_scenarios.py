@@ -41,17 +41,14 @@ def analyze(path: Path, *, allow_unverified: bool = False):
 
 
 @pytest.mark.parametrize("finding_id", tuple(EXPECTED))
-def test_finding_positive_scenario_has_expected_contract(
-    tmp_path: Path, finding_id: str
-) -> None:
+def test_finding_positive_scenario_has_expected_contract(tmp_path: Path, finding_id: str) -> None:
     path = finding_scenario(tmp_path / finding_id, finding_id)
     report = analyze(path, allow_unverified=finding_id == "LAC-EV-014")
     findings = [item for item in report.findings if item.finding_id == finding_id]
 
     assert findings, f"scenario failed to produce {finding_id}"
     assert all(
-        (item.severity.value, item.confidence.value) == EXPECTED[finding_id]
-        for item in findings
+        (item.severity.value, item.confidence.value) == EXPECTED[finding_id] for item in findings
     )
     for item in findings:
         assert item.evidence
@@ -102,9 +99,7 @@ def test_system_event_104_source_reason_matches_evidence(tmp_path: Path) -> None
 
 
 @pytest.mark.parametrize("finding_id", tuple(EXPECTED))
-def test_clean_counter_scenario_does_not_produce_finding(
-    tmp_path: Path, finding_id: str
-) -> None:
+def test_clean_counter_scenario_does_not_produce_finding(tmp_path: Path, finding_id: str) -> None:
     path = finding_scenario(tmp_path / f"clean-{finding_id}", finding_id, negative=True)
     report = analyze(path)
     assert finding_id not in {item.finding_id for item in report.findings}

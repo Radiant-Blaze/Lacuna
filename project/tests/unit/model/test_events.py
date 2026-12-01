@@ -45,7 +45,10 @@ def test_event_index_groups_counts_ranges_and_boundaries() -> None:
         exclude_source="a",
     )
     assert [item.source_id for item in between] == ["b"]
-    assert index.between(
-        datetime(2026, 11, 30, 0, 2, tzinfo=UTC),
-        datetime(2026, 11, 30, 0, 1, tzinfo=UTC),
-    ) == ()
+    assert (
+        index.between(
+            datetime(2026, 11, 30, 0, 2, tzinfo=UTC),
+            datetime(2026, 11, 30, 0, 1, tzinfo=UTC),
+        )
+        == ()
+    )

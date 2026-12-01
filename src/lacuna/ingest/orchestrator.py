@@ -1,7 +1,9 @@
+import heapq
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from types import MappingProxyType
 
+from lacuna.errors import IntegrityError
 from lacuna.ingest.base import ParseContext
 from lacuna.ingest.registry import get_parser
 from lacuna.model.artifacts import ArtifactRecord
@@ -13,15 +15,77 @@ from lacuna.security.limits import Limits
 from lacuna.security.paths import safe_join, validate_source_path
 
 
+class _ReverseEvent:
+    __slots__ = ("event", "key")
+
+    def __init__(self, event: EvidenceEvent) -> None:
+        self.event = event
+        self.key = (event.timestamp_utc, event.source_id, event.record_uid)
+
+    def __lt__(self, other: "_ReverseEvent") -> bool:
+        return self.key > other.key
+
+
+class _BoundedEvents:
+    """Keep the globally earliest events without retaining discarded records."""
+
+    def __init__(self, capacity: int) -> None:
+        self.capacity = capacity
+        self.events: list[EvidenceEvent] = []
+        self.heap: list[_ReverseEvent] | None = None
+        self.dropped_by_source: dict[str, int] = {}
+
+    def add(self, event: EvidenceEvent) -> None:
+        key = (event.timestamp_utc, event.source_id, event.record_uid)
+        if self.heap is None and len(self.events) < self.capacity:
+            self.events.append(event)
+            return
+        if self.heap is None:
+            self.heap = [_ReverseEvent(item) for item in self.events]
+            heapq.heapify(self.heap)
+            self.events = []
+        if len(self.heap) < self.capacity:
+            heapq.heappush(self.heap, _ReverseEvent(event))
+        elif self.heap and key < self.heap[0].key:
+            discarded = heapq.heapreplace(self.heap, _ReverseEvent(event))
+            self._record_drop(discarded.event.source_id)
+        else:
+            self._record_drop(event.source_id)
+
+    def _record_drop(self, source_id: str) -> None:
+        self.dropped_by_source[source_id] = self.dropped_by_source.get(source_id, 0) + 1
+
+    def selected(self) -> tuple[EvidenceEvent, ...]:
+        events = [item.event for item in self.heap] if self.heap is not None else self.events
+        return tuple(
+            sorted(
+                events,
+                key=lambda event: (
+                    event.timestamp_utc,
+                    event.source_id,
+                    event.record_uid,
+                ),
+            )
+        )
+
+
 def ingest_bundle(bundle: LoadedBundle, *, limits: Limits) -> IngestedBundle:
     integrity_source_ids = {
         issue.source_id for issue in bundle.integrity_errors if issue.source_id is not None
     }
-    sources: dict[str, IngestedSource] = {}
-    all_events: list[EvidenceEvent] = []
+    selector = _BoundedEvents(limits.events_total)
+    source_records: dict[
+        str,
+        tuple[
+            SourceRef,
+            int,
+            tuple[ArtifactRecord, ...],
+            dict[str, FactValue],
+            list[ParseWarning],
+        ],
+    ] = {}
     all_artifacts: list[ArtifactRecord] = []
     all_warnings: list[ParseWarning] = []
-    fact_items: list[tuple[str, int, Mapping[str, FactValue]]] = []
 
     for source in sorted(bundle.manifest.sources, key=lambda item: item.id):
         if source.id in integrity_source_ids:
@@ -32,48 +96,41 @@ def ingest_bundle(bundle: LoadedBundle, *, limits: Limits) -> IngestedBundle:
                 None,
                 "error",
             )
-            stats = SourceStats(source.id, 0, 0, None, None, 1, 1)
-            base_facts = _base_facts(source, 0, 0, None, None, 1)
-            sources[source.id] = IngestedSource(
-                ref=source,
-                events=(),
-                artifacts=(),
-                facts=MappingProxyType(base_facts),
-                warnings=(warning,),
-                stats=stats,
-            )
-            all_warnings.append(warning)
-            fact_items.append((source.id, 0, base_facts))
+            source_records[source.id] = (source, 0, (), {}, [warning])
             continue
 
         parser = get_parser(source.kind)
         path = safe_join(bundle.root, validate_source_path(source.path), limits)
         try:
-            result = parser.parse(source, path, ParseContext(source, limits))
+            result = parser.parse(source, path, ParseContext(source, limits, selector.add))
+        except IntegrityError:
+            raise
         except Exception as exc:
-            warning = ParseWarning(
-                source.id,
-                "parser_exception",
-                str(exc),
-                None,
-                "error",
-            )
-            result_events: tuple[EvidenceEvent, ...] = ()
             result_artifacts: tuple[ArtifactRecord, ...] = ()
             result_facts: dict[str, FactValue] = {}
-            result_warnings = [warning]
+            result_warnings = [ParseWarning(source.id, "parser_exception", str(exc), None, "error")]
         else:
-            result_events = tuple(result.events)
+            # Parsers that do not emit through the optional sink retain their old
+            # result contract; event parsers using it return an empty event list.
+            for event in result.events:
+                selector.add(event)
             result_artifacts = tuple(result.artifacts)
             result_facts = dict(result.facts)
             result_warnings = list(result.warnings)
-
-        sorted_events = tuple(
-            sorted(
-                result_events,
-                key=lambda event: (event.timestamp_utc, event.source_id, event.record_uid),
+        if (
+            source.kind in {"evtx_xml", "jsonl_events"}
+            and source.metadata.get("collection_truncated") is True
+        ):
+            result_warnings.append(
+                ParseWarning(
+                    source.id,
+                    "collection_limit",
+                    "collector metadata records that the configured "
+                    "channel event limit was reached",
+                    None,
+                    "warning",
+                )
             )
-        )
         sorted_artifacts = tuple(
             sorted(
                 result_artifacts,
@@ -84,42 +141,75 @@ def ingest_bundle(bundle: LoadedBundle, *, limits: Limits) -> IngestedBundle:
                 ),
             )
         )
-        first = sorted_events[0].timestamp_utc if sorted_events else None
-        last = sorted_events[-1].timestamp_utc if sorted_events else None
+        source_records[source.id] = (
+            source,
+            parser.priority,
+            sorted_artifacts,
+            result_facts,
+            result_warnings,
+        )
+
+    retained_events = selector.selected()
+    retained_by_source: dict[str, list[EvidenceEvent]] = {}
+    for event in retained_events:
+        retained_by_source.setdefault(event.source_id, []).append(event)
+
+    sources: dict[str, IngestedSource] = {}
+    fact_items: list[tuple[str, int, Mapping[str, FactValue]]] = []
+    for source_id, (source, priority, artifacts, result_facts, result_warnings) in sorted(
+        source_records.items()
+    ):
+        source_events = tuple(retained_by_source.get(source_id, ()))
+        dropped = selector.dropped_by_source.get(source_id, 0)
+        if dropped:
+            total = len(source_events) + dropped
+            result_warnings.append(
+                ParseWarning(
+                    source_id,
+                    "event_limit",
+                    (
+                        f"aggregate event limit {limits.events_total} omitted {dropped} "
+                        f"of {total} valid events from this source"
+                    ),
+                    None,
+                    "warning",
+                )
+            )
+        first = source_events[0].timestamp_utc if source_events else None
+        last = source_events[-1].timestamp_utc if source_events else None
         parse_errors = sum(warning.severity == "error" for warning in result_warnings)
         stats = SourceStats(
-            source.id,
-            len(sorted_events),
-            len(sorted_artifacts),
+            source_id,
+            len(source_events),
+            len(artifacts),
             first,
             last,
             parse_errors,
             len(result_warnings),
         )
-        base_facts = _base_facts(
-            source,
-            len(sorted_events),
-            len(sorted_artifacts),
-            first,
-            last,
-            parse_errors,
+        source_facts = dict(result_facts)
+        source_facts.update(
+            _base_facts(
+                source,
+                len(source_events),
+                len(artifacts),
+                first,
+                last,
+                parse_errors,
+            )
         )
-        result_facts.update(base_facts)
-        ingested_source = IngestedSource(
+        sources[source_id] = IngestedSource(
             ref=source,
-            events=sorted_events,
-            artifacts=sorted_artifacts,
-            facts=MappingProxyType(dict(result_facts)),
+            events=source_events,
+            artifacts=artifacts,
+            facts=MappingProxyType(source_facts),
             warnings=tuple(result_warnings),
             stats=stats,
         )
-        sources[source.id] = ingested_source
-        all_events.extend(sorted_events)
-        all_artifacts.extend(sorted_artifacts)
+        all_artifacts.extend(artifacts)
         all_warnings.extend(result_warnings)
-        fact_items.append((source.id, parser.priority, result_facts))
+        fact_items.append((source_id, priority, source_facts))
 
-    all_events.sort(key=lambda event: (event.timestamp_utc, event.source_id, event.record_uid))
     all_artifacts.sort(
         key=lambda artifact: (
             artifact.timestamp_utc or datetime.min.replace(tzinfo=UTC),
@@ -127,24 +217,13 @@ def ingest_bundle(bundle: LoadedBundle, *, limits: Limits) -> IngestedBundle:
             artifact.artifact_id,
         )
     )
-    if len(all_events) > limits.events_total:
-        all_events = all_events[: limits.events_total]
-        all_warnings.append(
-            ParseWarning(
-                "",
-                "event_limit",
-                f"total event limit exceeded ({limits.events_total}); kept earliest events",
-                None,
-                "warning",
-            )
-        )
     fact_store_items = tuple(
         (source_id, priority, dict(values)) for source_id, priority, values in fact_items
     )
     return IngestedBundle(
         bundle=bundle,
         sources=MappingProxyType(sources),
-        events=tuple(all_events),
+        events=retained_events,
         artifacts=tuple(all_artifacts),
         facts=merge_facts(fact_store_items),
         warnings=tuple(

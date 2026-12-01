@@ -41,9 +41,7 @@ def _peak_rss_bytes() -> int:
             wintypes.DWORD,
         ]
         get_memory_info.restype = wintypes.BOOL
-        if not get_memory_info(
-            process, ctypes.byref(counters), counters.cb
-        ):
+        if not get_memory_info(process, ctypes.byref(counters), counters.cb):
             raise OSError("GetProcessMemoryInfo failed")
         return int(counters.PeakWorkingSetSize)
 

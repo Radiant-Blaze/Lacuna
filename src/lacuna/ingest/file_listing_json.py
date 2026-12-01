@@ -17,7 +17,7 @@ class FileListingJsonParser:
     def parse(self, source: SourceRef, path: Path, ctx: ParseContext) -> ParseResult:
         result = ParseResult()
         try:
-            value = read_json(path, ctx.limits)
+            value = read_json(path, ctx.limits, source=source)
         except (ParseError, ValueError) as exc:
             result.warnings.append(
                 ParseWarning(source.id, "malformed_json", str(exc), None, "error")

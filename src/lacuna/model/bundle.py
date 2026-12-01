@@ -142,8 +142,10 @@ def _validate_collection(value: Any) -> dict[str, Any]:
         not isinstance(item, str) for item in collection["commands"]
     ):
         raise BundleError("collection.commands must contain strings")
-    if "notes" in collection and collection["notes"] is not None and not isinstance(
-        collection["notes"], str
+    if (
+        "notes" in collection
+        and collection["notes"] is not None
+        and not isinstance(collection["notes"], str)
     ):
         raise BundleError("collection.notes must be a string or null")
     for index, item in enumerate(collection.get("missing", [])):
@@ -205,6 +207,33 @@ def _parse_source(value: Any, index: int) -> SourceRef:
     metadata = entry.get("metadata", {})
     if not isinstance(metadata, dict):
         raise BundleError(f"source {source_id!r} metadata must be an object")
+    if kind in {"evtx_xml", "jsonl_events"}:
+        record_count = metadata.get("record_count")
+        max_events = metadata.get("max_events_per_channel")
+        truncated = metadata.get("collection_truncated")
+        if "record_count" in metadata and (
+            isinstance(record_count, bool) or not isinstance(record_count, int) or record_count < 0
+        ):
+            raise BundleError(f"source {source_id!r} record_count must be a non-negative integer")
+        if "max_events_per_channel" in metadata and (
+            isinstance(max_events, bool) or not isinstance(max_events, int) or max_events <= 0
+        ):
+            raise BundleError(
+                f"source {source_id!r} max_events_per_channel must be a positive integer"
+            )
+        if "collection_truncated" in metadata and not isinstance(truncated, bool):
+            raise BundleError(f"source {source_id!r} collection_truncated must be a boolean")
+        if max_events is not None and record_count is not None and record_count > max_events:
+            raise BundleError(f"source {source_id!r} record_count exceeds max_events_per_channel")
+        if (
+            truncated is True
+            and max_events is not None
+            and record_count is not None
+            and record_count != max_events
+        ):
+            raise BundleError(
+                f"source {source_id!r} truncated event count must equal its configured limit"
+            )
     return SourceRef(
         id=source_id,
         kind=kind,

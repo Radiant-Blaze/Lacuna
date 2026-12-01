@@ -236,10 +236,7 @@ def test_html_navigation_targets_only_existing_report_elements() -> None:
     )
     parser = _HTMLAuditParser()
     parser.feed(HtmlReportWriter().render(report))
-    assert all(
-        href.startswith("#") and href[1:] in parser.ids
-        for href in parser.hrefs
-    )
+    assert all(href.startswith("#") and href[1:] in parser.ids for href in parser.hrefs)
     assert parser.hrefs.count("#source-evtx-security") == 2
     assert parser.hrefs.count(f"#finding-{first.instance_id}") >= 3
     assert "#finding-missing" not in parser.hrefs
@@ -258,9 +255,7 @@ def test_html_empty_and_missing_references_do_not_create_broken_links() -> None:
             findings_total=0,
             findings_by_severity={},
         ),
-        expectations=(
-            replace(report.expectations[0], finding_instance_ids=("missing-finding",)),
-        ),
+        expectations=(replace(report.expectations[0], finding_instance_ids=("missing-finding",)),),
         coverage=(replace(report.coverage[0], limits=("missing-finding",)),),
     )
     rendered = HtmlReportWriter().render(empty)
@@ -287,16 +282,13 @@ def test_report_writers_safely_bound_hostile_unicode_evidence() -> None:
     hostile = (
         '<script>alert(1)</script><img src=x onerror="x"> '
         "[click](javascript:alert(1)) **bold** "
-        "\x1b[31mred\x1b[0m\x00\u202e\u0301🚀\ud800"
-        + "x" * 5000
+        "\x1b[31mred\x1b[0m\x00\u202e\u0301🚀\ud800" + "x" * 5000
     )
     report = _report()
     finding = replace(
         report.findings[0],
         summary=hostile,
-        evidence=(
-            replace(report.findings[0].evidence[0], excerpt=hostile, label=hostile),
-        ),
+        evidence=(replace(report.findings[0].evidence[0], excerpt=hostile, label=hostile),),
     )
     report = replace(report, findings=(finding,))
 
@@ -338,9 +330,7 @@ def test_html_malformed_identifiers_remain_text_not_navigation_targets() -> None
     finding = replace(
         report.findings[0],
         instance_id=malicious_finding_id,
-        evidence=(
-            replace(report.findings[0].evidence[0], source_id=malicious_source_id),
-        ),
+        evidence=(replace(report.findings[0].evidence[0], source_id=malicious_source_id),),
     )
     report = replace(report, sources=(source,), findings=(finding,))
     rendered = HtmlReportWriter().render(report)

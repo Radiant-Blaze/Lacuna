@@ -46,8 +46,9 @@ class EvtxXmlParser:
 
     def parse(self, source: SourceRef, path: Path, ctx: ParseContext) -> ParseResult:
         result = ParseResult()
-        data = read_source_bytes(path, ctx.limits)
+        data = read_source_bytes(path, ctx.limits, source=source)
         ordinal = 0
+        event_count = 0
         event_limit_warned = False
         field_limit_warned = False
         try:
@@ -56,7 +57,7 @@ class EvtxXmlParser:
                     continue
                 ordinal += 1
                 raw_ref = f"xml:Event[{ordinal}]"
-                if len(result.events) >= ctx.limits.events_per_source:
+                if event_count >= ctx.limits.events_per_source:
                     if not event_limit_warned:
                         result.warnings.append(
                             _warning(
@@ -189,26 +190,29 @@ class EvtxXmlParser:
                             user_name = data.text.strip()
                             break
 
-                result.events.append(
-                    EvidenceEvent(
-                        event_uid=event_uid(source.id, record_uid),
-                        source_id=source.id,
-                        source_kind=source.kind,
-                        timestamp_utc=timestamp,
-                        timestamp_raw=time_text,
-                        channel=channel,
-                        provider=provider,
-                        event_code=event_code,
-                        record_id=record_id,
-                        record_uid=record_uid,
-                        computer=computer,
-                        user_sid=user_sid,
-                        user_name=user_name,
-                        fields=fields,
-                        raw_ref=raw_ref,
-                        parse_confidence=parse_confidence,
-                    )
+                event = EvidenceEvent(
+                    event_uid=event_uid(source.id, record_uid),
+                    source_id=source.id,
+                    source_kind=source.kind,
+                    timestamp_utc=timestamp,
+                    timestamp_raw=time_text,
+                    channel=channel,
+                    provider=provider,
+                    event_code=event_code,
+                    record_id=record_id,
+                    record_uid=record_uid,
+                    computer=computer,
+                    user_sid=user_sid,
+                    user_name=user_name,
+                    fields=fields,
+                    raw_ref=raw_ref,
+                    parse_confidence=parse_confidence,
                 )
+                if ctx.event_sink is None:
+                    result.events.append(event)
+                else:
+                    ctx.event_sink(event)
+                event_count += 1
                 element.clear()
         except BundleError as exc:
             result.warnings.append(

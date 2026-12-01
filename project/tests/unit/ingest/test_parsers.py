@@ -220,6 +220,8 @@ def test_host_json_priority_wins_over_registry(tmp_path):
 
     assert ingested.facts.get("config.powershell.winps_script_block_logging") is True
     assert len(ingested.facts.conflicts) == 1
+
+
 def test_unknown_audit_policy_does_not_emit_disabled_finding(tmp_path):
     root = tmp_path / "bundle"
     when = datetime(2026, 11, 29, 10, 15, tzinfo=UTC)

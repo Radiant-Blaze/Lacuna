@@ -7,9 +7,7 @@ from lacuna.util.time import ensure_utc, format_utc, parse_utc
 
 def test_parse_utc_accepts_z_offsets_and_truncates_seventh_digit() -> None:
     assert parse_utc("2026-11-30T12:00:00Z") == datetime(2026, 11, 30, 12, tzinfo=UTC)
-    assert parse_utc("2026-11-30T14:00:00+02:00") == datetime(
-        2026, 11, 30, 12, tzinfo=UTC
-    )
+    assert parse_utc("2026-11-30T14:00:00+02:00") == datetime(2026, 11, 30, 12, tzinfo=UTC)
     assert parse_utc("2026-11-30T12:00:00.1234567Z").microsecond == 123456
 
 

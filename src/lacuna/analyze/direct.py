@@ -2,6 +2,8 @@ from datetime import timedelta
 from statistics import median
 
 from lacuna.analyze.base import AnalysisContext
+from lacuna.analyze.evidence import event_evidence as _event_ref
+from lacuna.analyze.partial import source_event_limited
 from lacuna.model.findings import (
     Confidence,
     EvidenceRef,
@@ -10,17 +12,6 @@ from lacuna.model.findings import (
     Severity,
     TrustEffect,
 )
-
-
-def _event_ref(event: object, label: str) -> EvidenceRef:
-    return EvidenceRef(
-        "event",
-        event.source_id,
-        event.record_uid or event.raw_ref,
-        event.timestamp_utc,
-        label,
-        None,
-    )
 
 
 def analyze_clears(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
@@ -241,6 +232,9 @@ def analyze_gaps(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
         "evtx-powershell-core",
     )
     for source_id in witness_sources:
+        source = ctx.ingested.sources.get(source_id)
+        if source is not None and source_event_limited(source):
+            continue
         events = tuple(
             event
             for event in ctx.index.by_source(source_id)
@@ -529,6 +523,74 @@ def analyze_parse_failures(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
                 ("source-specific",),
                 TrustEffect.UNAVAILABLE if source.stats.events == 0 else TrustEffect.DEGRADED,
                 f"{source_id}:parse",
+            )
+        )
+    return tuple(drafts)
+
+
+def analyze_event_limits(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
+    drafts = []
+    for source_id, source in sorted(ctx.ingested.sources.items()):
+        if not source_event_limited(source):
+            continue
+        warnings = [
+            warning
+            for warning in source.warnings
+            if warning.code in {"event_limit", "collection_limit"}
+        ]
+        message = "; ".join(sorted({warning.message for warning in warnings}))
+        channel = (source.ref.channel or "").casefold()
+        if channel == "security":
+            capabilities = ("log_integrity", "logon_activity", "process_execution")
+        elif channel == "system":
+            capabilities = ("log_integrity", "service_installation")
+        elif "powershell" in channel:
+            capabilities = ("powershell_execution",)
+        elif "sysmon" in channel:
+            capabilities = ("file_creation", "process_execution")
+        else:
+            capabilities = ("source-specific",)
+        severity = Severity.HIGH if channel in {"security", "system"} else Severity.MEDIUM
+        drafts.append(
+            FindingDraft(
+                "LAC-EV-015",
+                "Event source reached a collection or analysis limit",
+                FindingCategory.COLLECTION,
+                severity,
+                Confidence.HIGH,
+                (
+                    f"{source_id} retained {source.stats.events} events but reached a "
+                    f"configured limit: {message}. Events may be omitted."
+                ),
+                "A bounded event source cannot establish that unretained activity was absent.",
+                (
+                    EvidenceRef(
+                        "source",
+                        source_id,
+                        source.ref.path,
+                        None,
+                        f"{source_id} event limit",
+                        message[:300],
+                    ),
+                ),
+                {
+                    "retained_events": str(source.stats.events),
+                    "limit_warnings": str(len(warnings)),
+                },
+                (
+                    "A legitimately high-volume channel reached the configured bound.",
+                    "The collector or analysis limit was intentionally conservative.",
+                ),
+                (
+                    "Recollect a narrower time window or raise the applicable limit.",
+                    "Use independent telemetry before interpreting missing events.",
+                ),
+                (),
+                (),
+                (source_id,),
+                capabilities,
+                TrustEffect.DEGRADED,
+                f"{source_id}:event-limit",
             )
         )
     return tuple(drafts)

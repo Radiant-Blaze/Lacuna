@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -13,6 +14,7 @@ from lacuna.security.limits import Limits
 class ParseContext:
     source: SourceRef
     limits: Limits
+    event_sink: Callable[[EvidenceEvent], None] | None = None
 
 
 @dataclass

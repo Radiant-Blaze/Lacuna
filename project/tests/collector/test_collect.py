@@ -60,11 +60,13 @@ def test_collector_limit_contract_is_explicit() -> None:
     assert "NoMatchingEventsFound,*" in text
     assert "No events were found|" not in text
 
+
 def test_collector_permission_failures_have_explicit_reason_codes() -> None:
     text = SCRIPT.read_text(encoding="utf-8")
     assert "Get-LacunaFailureReason" in text
     assert "Access to the event channel was denied." in text
     assert "Access to audit policy was denied." in text
+
 
 @pytest.mark.windows
 def test_collector_event_limit_helper_executes_in_powershell_51() -> None:

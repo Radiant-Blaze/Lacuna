@@ -2121,11 +2121,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Mapping
 
+
 @dataclass(frozen=True, slots=True)
 class TimeWindow:
     start_utc: datetime | None
     end_utc: datetime | None
     explicit: bool
+
 
 @dataclass(frozen=True, slots=True)
 class EvidenceEvent:
@@ -2146,6 +2148,7 @@ class EvidenceEvent:
     raw_ref: str
     parse_confidence: float = 1.0
 
+
 @dataclass(frozen=True, slots=True)
 class ParseWarning:
     source_id: str
@@ -2153,6 +2156,7 @@ class ParseWarning:
     message: str
     raw_ref: str | None
     severity: Literal["info", "warning", "error"]
+
 
 @dataclass(frozen=True, slots=True)
 class SourceStats:
@@ -2163,6 +2167,7 @@ class SourceStats:
     last_utc: datetime | None
     parse_errors: int
     warnings: int
+
 
 class EventIndex:
     @classmethod
@@ -2201,6 +2206,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping
 
+
 @dataclass(frozen=True, slots=True)
 class SourceRef:
     id: str
@@ -2213,6 +2219,7 @@ class SourceRef:
     channel: str | None
     metadata: Mapping[str, Any]
 
+
 @dataclass(frozen=True, slots=True)
 class IntegrityIssue:
     source_id: str | None
@@ -2220,6 +2227,7 @@ class IntegrityIssue:
     message: str
     expected: str | None
     actual: str | None
+
 
 @dataclass(frozen=True, slots=True)
 class Manifest:
@@ -2234,6 +2242,7 @@ class Manifest:
     raw_sha256: str
     raw: Mapping[str, Any]
 
+
 @dataclass(frozen=True, slots=True)
 class LoadedBundle:
     root: Path
@@ -2241,6 +2250,7 @@ class LoadedBundle:
     manifest_sha256: str
     verified: bool
     integrity_errors: tuple[IntegrityIssue, ...]
+
 
 def load_bundle(
     path: Path,
@@ -2273,7 +2283,7 @@ Behavior:
 class ArtifactRecord:
     artifact_id: str
     source_id: str
-    kind: str                      # v0.1: "prefetch_file"
+    kind: str  # v0.1: "prefetch_file"
     name: str
     path: str | None
     timestamp_utc: datetime | None
@@ -2290,6 +2300,7 @@ from datetime import datetime
 
 FactValue = bool | int | float | str | datetime | tuple[str, ...] | None
 
+
 @dataclass(frozen=True, slots=True)
 class Fact:
     key: str
@@ -2298,11 +2309,13 @@ class Fact:
     provenance: str
     priority: int
 
+
 @dataclass(frozen=True, slots=True)
 class FactConflict:
     key: str
     kept: Fact
     discarded: Fact
+
 
 class FactStore:
     def get(self, key: str) -> FactValue | None: ...
@@ -2311,6 +2324,7 @@ class FactStore:
     def as_dict(self) -> Mapping[str, FactValue]: ...
     @property
     def conflicts(self) -> tuple[FactConflict, ...]: ...
+
 
 def merge_facts(
     items: tuple[tuple[str, int, Mapping[str, FactValue]], ...],
@@ -2338,6 +2352,7 @@ class IngestedSource:
     warnings: tuple[ParseWarning, ...]
     stats: SourceStats
 
+
 @dataclass(frozen=True, slots=True)
 class IngestedBundle:
     bundle: LoadedBundle
@@ -2356,11 +2371,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+
 @dataclass(frozen=True, slots=True)
 class ParseContext:
     source: SourceRef
     limits: Limits
     event_sink: Callable[[EvidenceEvent], None] | None = None
+
 
 @dataclass
 class ParseResult:
@@ -2369,18 +2386,20 @@ class ParseResult:
     facts: dict[str, FactValue] = field(default_factory=dict)
     warnings: list[ParseWarning] = field(default_factory=list)
 
+
 class Parser(Protocol):
     kind: str
     priority: int
-    def parse(
-        self, source: SourceRef, path: Path, ctx: ParseContext
-    ) -> ParseResult: ...
+
+    def parse(self, source: SourceRef, path: Path, ctx: ParseContext) -> ParseResult: ...
 ```
 
 `ingest/registry.py`:
 
 ```python
 PARSERS: dict[str, Parser] = {}
+
+
 def register(parser: Parser) -> None: ...
 def get_parser(kind: str) -> Parser: ...
 ```
@@ -2425,6 +2444,7 @@ class AnalysisOptions:
     limits: Limits = Limits()
     catalog_path: Path | None = None
 
+
 @dataclass(frozen=True, slots=True)
 class AnalysisContext:
     bundle: LoadedBundle
@@ -2435,8 +2455,10 @@ class AnalysisContext:
     options: AnalysisOptions
     warnings: tuple[str, ...]
 
+
 class Analyzer(Protocol):
     id: str
+
     def analyze(self, ctx: AnalysisContext) -> Iterable[FindingDraft]: ...
 ```
 
@@ -2445,6 +2467,7 @@ class Analyzer(Protocol):
 ```python
 from enum import StrEnum
 
+
 class Severity(StrEnum):
     CRITICAL = "critical"
     HIGH = "high"
@@ -2452,10 +2475,12 @@ class Severity(StrEnum):
     LOW = "low"
     INFO = "info"
 
+
 class Confidence(StrEnum):
     HIGH = "high"
     MEDIUM = "medium"
     LOW = "low"
+
 
 class FindingCategory(StrEnum):
     INTEGRITY = "integrity"
@@ -2464,19 +2489,22 @@ class FindingCategory(StrEnum):
     CONFIGURATION = "configuration"
     COLLECTION = "collection"
 
+
 class TrustEffect(StrEnum):
     SUPPRESSED = "suppressed"
     DEGRADED = "degraded"
     UNAVAILABLE = "unavailable"
 
+
 @dataclass(frozen=True, slots=True)
 class EvidenceRef:
-    kind: str                    # "event" | "artifact" | "fact" | "source" | "integrity"
+    kind: str  # "event" | "artifact" | "fact" | "source" | "integrity"
     source_id: str | None
     ref: str
     timestamp_utc: datetime | None
     label: str
     excerpt: str | None
+
 
 @dataclass(frozen=True, slots=True)
 class FindingDraft:
@@ -2498,6 +2526,7 @@ class FindingDraft:
     trust_effect: TrustEffect | None
     dedupe_key: str
 
+
 @dataclass(frozen=True, slots=True)
 class Finding(FindingDraft):
     instance_id: str
@@ -2515,31 +2544,34 @@ data condition).
 class ExpectationResult:
     id: str
     title: str
-    status: str                  # satisfied | unsatisfied | indeterminate | not_applicable
+    status: str  # satisfied | unsatisfied | indeterminate | not_applicable
     reason: str
     expected: str
     found: str
     finding_instance_ids: tuple[str, ...]
+
 
 @dataclass(frozen=True, slots=True)
 class SourceAssessment:
     source_id: str
     kind: str
     channel: str | None
-    state: str                   # trusted | degraded | suppressed | unavailable
+    state: str  # trusted | degraded | suppressed | unavailable
     reasons: tuple[str, ...]
     events: int
     first_utc: datetime | None
     last_utc: datetime | None
     parse_errors: int
 
+
 @dataclass(frozen=True, slots=True)
 class CoverageItem:
     capability: str
-    state: str                   # observed | partial | blind | not_collected
+    state: str  # observed | partial | blind | not_collected
     sources: tuple[str, ...]
-    limits: tuple[str, ...]      # finding instance IDs
+    limits: tuple[str, ...]  # finding instance IDs
     techniques: tuple[str, ...]
+
 
 @dataclass(frozen=True, slots=True)
 class ReportSummary:
@@ -2549,6 +2581,7 @@ class ReportSummary:
     findings_by_severity: Mapping[str, int]
     blind_capabilities: tuple[str, ...]
     top_judgments: tuple[str, ...]
+
 
 @dataclass(frozen=True, slots=True)
 class AnalysisReport:
@@ -2590,7 +2623,9 @@ YAML, no wall clock, no writes.
 ```python
 class ReportWriter(Protocol):
     format: str
+
     def render(self, report: AnalysisReport) -> str: ...
+
 
 def write_reports(
     report: AnalysisReport,
@@ -2630,17 +2665,22 @@ EXIT_INVALID_BUNDLE = 3
 EXIT_ANALYSIS_ERROR = 4
 EXIT_FINDINGS = 10
 
+
 class LacunaError(Exception):
     exit_code: int = 1
+
 
 class UsageError(LacunaError):
     exit_code = EXIT_USAGE
 
+
 class BundleError(LacunaError):
     exit_code = EXIT_INVALID_BUNDLE
 
+
 class IntegrityError(BundleError):
     exit_code = EXIT_INVALID_BUNDLE
+
 
 class AnalysisError(LacunaError):
     exit_code = EXIT_ANALYSIS_ERROR
@@ -5331,7 +5371,7 @@ blocker. Do not fork the builder.
 ```python
 @dataclass(frozen=True)
 class EventSpec:
-    timestamp: datetime              # timezone-aware UTC
+    timestamp: datetime  # timezone-aware UTC
     event_code: int | None
     channel: str
     provider: str = "Microsoft-Windows-Test"
@@ -5339,6 +5379,7 @@ class EventSpec:
     user: str | None = None
     fields: Mapping[str, str] = field(default_factory=dict)
     computer: str = "WS-01"
+
 
 @dataclass(frozen=True)
 class AuditRow:
@@ -5348,6 +5389,7 @@ class AuditRow:
     exclusion: str = ""
     target: str = "SYSTEM"
 
+
 @dataclass(frozen=True)
 class ChannelSpec:
     log_name: str
@@ -5356,6 +5398,7 @@ class ChannelSpec:
     record_count: int = 1000
     last_write_utc: datetime | None = None
     log_mode: str = "Circular"
+
 
 @dataclass(frozen=True)
 class FileSpec:
@@ -5471,7 +5514,7 @@ class BundleBuilder:
         self,
         source_id: str,
         *,
-        mode: str = "byte",            # byte | hash | size | path | missing
+        mode: str = "byte",  # byte | hash | size | path | missing
     ) -> None: ...
 
     def write(self, *, manifest_overrides: Mapping[str, Any] | None = None) -> Path: ...
@@ -5493,6 +5536,7 @@ def make_event(
     user: str = "analyst",
     fields: Mapping[str, str] | None = None,
 ) -> EventSpec: ...
+
 
 def make_clean_bundle(root: Path) -> Path: ...
 ```
