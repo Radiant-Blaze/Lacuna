@@ -22,7 +22,10 @@ def read_source_bytes(path: Path, limits: Limits) -> bytes:
             f"source exceeds size limit ({limits.source_bytes} bytes)", limits.source_bytes
         )
     try:
-        data = path.read_bytes()
+        # Bound the actual read as well as checking the current file size above:
+        # a source can grow between stat() and open().
+        with path.open("rb") as source:
+            data = source.read(limits.source_bytes + 1)
     except OSError as exc:
         raise ParseError(f"cannot read source: {exc}", 0) from exc
     if len(data) > limits.source_bytes:
