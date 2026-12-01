@@ -4,7 +4,7 @@
 **Rule:** an agent never edits this file and never marks its own gate `PASS`.
 The supervisor runs the gate commands, inspects the report, and updates the row.
 
-Current phase: **design complete — implementation not started (2026-11-30)**.
+Current phase: **Lacuna v0.1 complete — G5 PASS (2026-12-01)**.
 
 Copy-paste workflow: `prompts/README.md`, `prompts/MASTER-PROMPT.md`, and
 `prompts/workers/A0.md` … `A7.md`. The canonical tasks remain `agents/A*.md`.
@@ -22,7 +22,7 @@ Copy-paste workflow: `prompts/README.md`, `prompts/MASTER-PROMPT.md`, and
 | W2 | A3 | CLI, JSON/MD/HTML reports | PASS | `agent/A3-surface` / `c2ebc88`, report `e3dbdf9`, merged to master | `reports/A3.md` | G2 | `uv run pytest tests/unit/report tests/integration/cli -q` (10 passed); clear-security analyze produced JSON/MD/HTML; JSON parsed with `python -m json.tool`; HTML passed CSP/no-script/no-external-asset scan; two fixed-`--now` runs produced identical SHA-256 hashes for all three reports |
 | W3 | A5 | Security, performance, golden tests | PASS | `agent/A5-hardening` / `67d50ac`, merged to master | `reports/A5.md` | G3 | Independent verifier PASS on commit `67d50ac`; Windows: `pytest -q` (88 passed, 2 skipped), scoped security/perf/golden (29 passed, 1 skipped), Ruff/mypy passed; Linux/WSL: full (89 passed, 1 Windows-only skip), scoped (29 passed, 1 skip), Ruff/mypy passed; 100k events 3.76s, 137.2 MiB traced Python peak, 372.6 MiB RSS; clean and clear golden determinism verified |
 | W4 | A6 | Release surface | PASS | `agent/A6-release` / `dda3ac3`, merged to master | `reports/A6.md` | G4 | Independent verifier PASS on `dda3ac3`; `uv sync --dev`; full pytest 88 passed, 2 skipped; Ruff/mypy passed; `uv build` succeeded; fresh wheel install passed help/version/analyze/collect dry-run; wheel and sdist contain collector/catalog/template; README quickstart verified |
-| W5 | A7 | Independent review | TODO | — | `reports/review.md` | — | — |
+| W5 | A7 | Independent review | PASS | `agent/A7-review` / `2cfadad`, merged as `0ca426b` | `reports/review.md` | G5 | Independent verifier on `2cfadad`: `uv run pytest -q` (128 passed, 2 skipped in 84.50s; symlink creation unavailable); `uv run ruff check .` (All checks passed); `uv run mypy src` (49 source files, no issues); review issues 001–004 fixed and re-verified. |
 
 Status values: `TODO`, `RUNNING`, `BLOCKED`, `DONE` (agent claim), `PASS`
 (supervisor gate), `FAIL` (supervisor gate).
@@ -91,11 +91,11 @@ Status values: `TODO`, `RUNNING`, `BLOCKED`, `DONE` (agent claim), `PASS`
 
 ### G5 — Review (after A7)
 
-- [ ] `reports/review.md` lists every claim checked, with method and result.
-- [ ] No open critical/high review issue.
-- [ ] Medium issues are either fixed and re-verified or explicitly accepted in
+- [x] `reports/review.md` lists every claim checked, with method and result.
+- [x] No open critical/high review issue.
+- [x] Medium issues are either fixed and re-verified or explicitly accepted in
       `docs/11-risks.md`.
-- [ ] Final full gate run is green after the last fix.
+- [x] Final full gate run is green after the last fix.
 
 ---
 
