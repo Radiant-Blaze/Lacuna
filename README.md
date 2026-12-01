@@ -2,112 +2,96 @@
 
 **Evidence trust analysis for Windows DFIR.**
 
-> Before you trust a timeline, know which telemetry was blind, when it was
-> blind, and what evidence proves it.
+Lacuna checks whether a Windows evidence bundle can support a reliable timeline: whether sources were collected and intact, covered the investigation window, and should contain evidence given the available configuration and activity. It runs offline, verifies bundle hashes, inventories sources, evaluates expectations, and emits evidence-linked findings. It complements extraction and timeline tools; it does not replace them.
 
-Lacuna is an offline, read-only DFIR tool. It consumes a **Lacuna bundle** — a
-directory of native Windows exports plus a SHA-256 manifest — and produces an
-explainable assessment of evidence trust: source inventory, timeline gaps,
-cleared logs, weakened audit policy, missing process/PowerShell telemetry,
-cross-source disagreement, and collection blind spots.
+## Status: v0.1.0
 
-It does not extract every artifact and it does not replace a timeline explorer.
-It is the trust layer that runs before, or alongside, timeline and claim
-analysis.
+The implemented v0.1 surface supports seven source kinds, 14 finding types, 10 expectations, three report formats (JSON, Markdown, and self-contained HTML), and a read-only PowerShell collector for Windows. Findings describe evidence limits and collection state; they do not claim compromise or intent.
 
-## Status
+## Install
 
-**Design complete; implementation pending.** This repository currently contains
-the product research, specification, architecture, test strategy, security
-threat model, and agent task files. Code is intentionally absent. The build is
-executed by supervised agents using `AGENTS.md`, `docs/`, and `agents/`.
+Python 3.11 or newer is required. For development:
 
-Do not treat any command or report format below as implemented until
-`STATE.md` shows the corresponding gate as `PASS`.
-
-## The problem
-
-DFIR tools answer "what happened?" by parsing and correlating artifacts. They
-implicitly assume the evidence is complete and trustworthy. Attackers clear
-logs, weaken audit policy, stop telemetry services, and delete artifacts.
-Analysts then read "no event" as "no activity".
-
-Lacuna separates three questions:
-
-1. **Was the source collected and intact?** (integrity)
-2. **Did it cover the investigation window?** (coverage)
-3. **Should the expected evidence exist, given observed activity and host
-   configuration?** (expectations)
-
-Only then does it state what the evidence can and cannot support.
-
-## Planned v0.1 surface
-
-```text
-lacuna verify BUNDLE
-lacuna sources BUNDLE
-lacuna analyze BUNDLE -o OUT --format json,md,html
-lacuna explain REPORT.json INSTANCE_ID
-lacuna catalog
-lacuna collect --out DIR --start ISO8601 --end ISO8601   # Windows, read-only
+```powershell
+uv sync --dev
 ```
 
-Inputs: EVTX XML exports, `auditpol /r` CSV, channel-state JSON, host-snapshot
-JSON, Prefetch file listings, targeted `.reg` exports, and normalized JSONL.
-Outputs: `report.json`, `report.md`, `report.html` (self-contained, no external
-assets, no JavaScript).
+For an installable wheel, build and install the v0.1.0 artifact with:
 
-## Design principles
+```powershell
+uv build
+python -m pip install dist/lacuna_dfir-0.1.0-py3-none-any.whl
+```
 
-- **Evidence over narrative.** Every finding cites events, artifacts, facts, or
-  an integrity failure.
-- **Absence is a finding, not a clean result.**
-- **No pseudo-precision.** Categorical trust states with reasons, not a magic
-  score.
-- **Offline and deterministic.** No network, no telemetry, no LLM calls;
-  byte-identical output for the same bundle and `--now`.
-- **Read-only by construction.** The collector exports; it never modifies the
-  host.
-- **Honest limits.** Heuristics are labeled as heuristics; the tool is decision
-  support, not proof of compromise or legal admissibility.
+The analyzer runs on Windows and Linux. The collector requires Windows PowerShell 5.1 and Windows event sources.
 
-## Documentation
+## Quickstart
 
-| Document | Contents |
+From the repository root, verify the synthetic bundle:
+
+```powershell
+uv run lacuna verify tests/fixtures/bundles/clean_minimal
+```
+
+Analyze a synthetic cleared-log bundle with a fixed UTC time:
+
+```powershell
+uv run lacuna analyze tests/fixtures/bundles/clear_security -o out --format json,md,html --now 2026-11-30T12:00:00Z
+```
+
+Open `out/report.html` in a browser. To explain the finding, use its instance ID from `out/report.json`:
+
+```powershell
+uv run lacuna explain out/report.json LAC-EV-001:1c3e85b591ca
+```
+
+On Windows, preview collection without writing files:
+
+```powershell
+uv run lacuna collect --out lacuna-dry-run --start 2026-11-29T00:00:00Z --end 2026-11-30T00:00:00Z --channels Security,System --dry-run
+```
+
+The collector is read-only and records unavailable sources. Collection may require elevation for some Windows channels. Only collect from hosts you own or are authorized to examine.
+
+## What a report tells you
+
+Reports show which sources were verified and parsed, which sources cover the investigation window, what expectations were evaluated, where evidence is suppressed or missing, and which events or facts support each finding. They also state what the available evidence cannot support and suggest a next collection step.
+
+Lacuna cannot prove a host is compromised or clean, prove that host-generated telemetry is truthful, establish legal admissibility, or replace a timeline explorer. A missing event alone is not evidence that nothing happened.
+
+## Inputs and states
+
+The seven source kinds are EVTX XML, `auditpol /r` CSV, channel-state JSON, host-snapshot JSON, file-listing JSON (Prefetch metadata), targeted registry text exports, and normalized JSONL events. See [the bundle contract](docs/04-bundle-format.md).
+
+| Source trust | Meaning |
 |---|---|
-| `AGENTS.md` | Operating contract for implementation agents |
-| `SUPERVISOR.md` | Wave-by-wave runbook for the human supervisor |
-| `STATE.md` | Gate and status board |
-| `docs/00-research.md` | Landscape, candidate evaluation, choice |
-| `docs/01-product.md` | Vision, users, scope, metrics |
-| `docs/02-domain.md` | Evidence-trust model, Windows facts, rules |
-| `docs/03-architecture.md` | Components, interfaces, data flow |
-| `docs/04-bundle-format.md` | Bundle and source schemas |
-| `docs/05-findings.md` | Finding catalog and language |
-| `docs/06-cli-ux.md` | Commands, exits, report UX |
-| `docs/07-testing.md` | Fixtures, scenarios, gates |
-| `docs/08-security.md` | Threat model and hardening |
-| `docs/09-roadmap.md` | Waves, dependencies, backlog |
-| `docs/10-decisions.md` | Architecture decision records |
-| `docs/11-risks.md` | Risks, limitations, open questions |
-| `docs/12-glossary.md` | Terms |
-| `agents/` | One self-contained task per implementation agent |
-| `prompts/` | Master prompt, per-slice worker prompts, gate-verifier prompt |
-| `SECURITY.md` | Vulnerability disclosure policy (added by the release agent) |
-| `reports/` | Agent evidence reports and review template |
+| `trusted` | Collected, parsed, covers the assessed window, and has no integrity finding. |
+| `degraded` | Present, but parsing, coverage, or integrity limits reduce its use. |
+| `suppressed` | Evidence shows a source was cleared or stopped for an interval. |
+| `unavailable` | Missing, unparseable, or not verified. |
 
-## Non-goals for v0.1
+Coverage is reported as observed, partial, blind, or not collected, with reasons. Expectation results can be satisfied, unsatisfied, indeterminate, or not applicable.
 
-Binary EVTX/registry parsing, zip bundles, a GUI or dashboard, a database, LLM
-assistance, Sigma conversion, live response, fleet management, cloud APIs,
-claim-level verification, and legal admissibility certification. See
-`docs/09-roadmap.md` for the post-v0.1 backlog.
+## Limitations and data handling
 
-## Authorization
+- v0.1 reads text exports; it does not parse binary EVTX files or registry hives.
+- Manifests are not signed. Hashes detect changes against the manifest, not a forged bundle whose files and manifest were rewritten together.
+- Reports may contain hostnames, usernames, SIDs, and host-internal paths. There is no automatic redaction.
+- Findings are source-centric heuristics and can be wrong; review evidence and alternatives.
+- Lacuna makes no legal admissibility claim and does not certify chain of custody.
 
-Use the collector only on hosts you own or are explicitly authorized to examine.
-The collector is read-only; the analyzer never executes content from a bundle.
+The analyzer performs no network access or telemetry. The collector is read-only. For hostile bundles, use an isolated environment. More detail is in [known risks](docs/11-risks.md) and [the security model](docs/08-security.md).
+
+## Development
+
+```powershell
+uv run pytest -q
+uv run ruff check .
+uv run mypy src
+```
+
+On Windows, the collector smoke test is in `collector/tests/smoke.ps1`. See [the user guide](docs/user-guide.md), [design notes](docs/design-notes.md), and specifications in `docs/`.
 
 ## License
 
-Apache-2.0. The `LICENSE` file is added by the release agent (A6).
+Apache-2.0. See [LICENSE](LICENSE).
