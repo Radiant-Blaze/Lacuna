@@ -61,6 +61,10 @@ targeted registry text, and normalized JSONL events. Bundles are directories
 with a `manifest.json`; zip bundles, binary EVTX, and registry hives are not
 supported.
 
+The Windows collector's default event channels include Task Scheduler
+Operational. Collection remains time-windowed and bounded per channel; task
+records can contain task names, executable paths, and account identifiers.
+
 Reports are JSON, Markdown, and self-contained HTML. HTML contains no
 JavaScript or remote assets and uses a restrictive CSP. Reports may contain
 hostnames, usernames, SIDs, paths, and short evidence excerpts; handle them as
@@ -481,7 +485,8 @@ there. In real intrusions:
 
 - event logs are cleared (`1102`, `104`),
 - audit policy is weakened (`4719`),
-- the Event Log service is stopped or restarted (`1100`, `7036`, `7040`),
+- the Event Log service stops or changes state/start type (`1100`, `7036`,
+  `7040`),
 - Sysmon is stopped or reconfigured (Sysmon `4`, `16`; `7036`),
 - PowerShell script-block logging is disabled,
 - sources are missing from the collection, or
@@ -879,7 +884,7 @@ same source remains `observed`. The report must show both.
 |---|---|---|---|
 | `LAC-EV-001` | Cleared channel | `suppressed` | Capability of that channel |
 | `LAC-EV-002` | Security (or audit source) | `degraded` | Process/logon auditing |
-| `LAC-EV-003` | Affected channels | `suppressed` if a gap follows, else `degraded` | Channel continuity |
+| `LAC-EV-003` | Security and System | `suppressed` when a confirmed Event Log stop is present | Channel continuity |
 | `LAC-EV-004` | Source with gap | `degraded` | Channel continuity |
 | `LAC-EV-005` | Source with retention/end gap | `degraded` | Channel coverage |
 | `LAC-EV-006` | Source with anomalous timestamps | `degraded` | Timestamp trust |
@@ -926,8 +931,10 @@ XML but compared case-insensitively when normalizing.
 - Event `104` does not necessarily name a collected channel. Parse the payload
   best-effort. If the channel is unknown, report "a non-Security log" and do not
   suppress System unless the payload names System.
-- Event `1100` is written during normal shutdown. Presence alone is not
-  suppression. Correlate with a following gap and a `6005` start.
+- Event `1100` is written during normal shutdown as well as other service
+  shutdowns. It suppresses Event Log source trust, but a normal shutdown remains
+  a benign alternative; use a following gap and `6005` start as context, not as
+  a prerequisite for suppression.
 - Sysmon Event ID `1` may be filtered out by configuration. Absence is not proof
   of tampering; see `LAC-EV-009` alternatives.
 - `4688` requires the Process Creation audit subcategory. Command line requires
@@ -1608,14 +1615,18 @@ payload fields are in `handbook.md#findings`.
 
 ##### 9.2 LAC-EV-003 — Event Log service interrupted
 
-- 1100 in Security, 6005/6006 in System, 7036/7040 for service name `EventLog`
-  or `Windows Event Log`.
+- 1100 in Security and 6006 in System.
+- System 7036 only when its payload identifies `EventLog` or `Windows Event
+  Log` and reports the service as stopped. A 7036 running state, a different
+  service, 6005 start, or 7040 start-type change does not independently trigger
+  this finding.
 - A 1100/6006 followed by a 6005 within 10 minutes is consistent with a normal
   restart; confidence medium/low. If a gap > 1 h follows and another source is
   active, confidence high and severity high.
 - Evidence: service event(s), nearest events, gap.
-- Suppression: affected channels suppressed if a gap follows; otherwise
-  degraded.
+- Suppression: a confirmed stop event suppresses Security and System source
+  trust for the analysis window, whether or not a separate gap finding is
+  emitted. Normal shutdown/restart remains an alternative, not a clean result.
 
 ##### 9.3 LAC-EV-006 — timestamp anomaly
 
@@ -3847,15 +3858,16 @@ bundle."
 | Category | `integrity` |
 | Default severity | `high` if a gap follows; `medium` otherwise |
 | Default confidence | `high` with a gap; `medium` for a normal shutdown pattern |
-| Trust effect | `suppressed` if a gap follows, otherwise `degraded` |
+| Trust effect | `suppressed` when a confirmed Event Log stop event is present |
 | ATT&CK | `T1562.002` |
 | Dedupe key | `"eventlog:{state}:{timestamp}"` |
 
 **Triggers**
 
 - Security `1100` (Event Log service shut down).
-- System `6006` (service stopped) / `6005` (started).
-- System `7036`/`7040` for service name `EventLog` or `Windows Event Log`.
+- System `6006` (service stopped); `6005` (started) is context only.
+- System `7036` only for `EventLog` or `Windows Event Log` with state `stopped`.
+  A running state or `7040` start-type change is not an interruption trigger.
 - A 1100/6006 followed by 6005 within 10 minutes is consistent with a normal
   restart; say so and lower confidence.
 
@@ -6989,7 +7001,7 @@ creating the output directory.
 - The PowerShell 5.1 collector is Windows-only and writes exports under its
   requested output directory. It does not clear logs or change services or
   registry settings.
-- The current `0.4.0.dev0` portable Windows distribution is a PyInstaller
+- The current `1.0.0` release candidate portable Windows distribution is a PyInstaller
   one-folder build. Python is not required on the target machine, but the
   executable must stay with its bundled runtime and resources.
 
@@ -7161,7 +7173,7 @@ Reports may contain hostnames, usernames, SIDs, paths, and short evidence excerp
 
 ### Portable Windows distribution
 
-The Lacuna `0.4.0.dev0` Windows distribution is a console application packaged
+The Lacuna `1.0.0` Windows distribution is a console application packaged
 as a self-contained folder. It includes a Python runtime, the locked runtime
 dependencies, the expectation catalog, HTML template, and collector script.
 Python is not required on the machine that runs the distribution.
@@ -7175,7 +7187,7 @@ checksum itself is trusted; the release is not Authenticode-signed.
 In PowerShell, check the archive checksum before extracting:
 
 ```powershell
-$archive = '.\Lacuna-0.4.0.dev0-win-x64.zip'
+$archive = '.\Lacuna-1.0.0-win-x64.zip'
 $expected = (Get-Content -LiteralPath "$archive.sha256" -Raw).Trim().Split(' ')[0]
 $sha = [System.Security.Cryptography.SHA256]::Create()
 $stream = [System.IO.File]::OpenRead($archive)
@@ -7280,7 +7292,7 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
 ```
 
 The default output directory is
-`dist\v0.4.0.dev0\windows\release-x64`. The build refuses a non-empty output
+`dist\v1.0.0\windows\release-x64`. The build refuses a non-empty output
 directory; use a different new path below `dist` for another build.
 
 Add `-Offline` to prohibit package-index access; all pinned build wheels must
@@ -7299,6 +7311,23 @@ validation was waived; Windows 10 compatibility remains unverified. A French
 regional-culture test does not validate a non-English Windows UI. The
 distribution has no code signature, automatic updates, report redaction,
 bundle authenticity signature, or legal-admissibility claim.
+
+### V09 compatibility matrix
+
+The following cells are evidence-backed; all other environment combinations
+remain unknown.
+
+| Environment | Build | Python | Privilege | Culture/UI | Package mode | Evidence |
+|---|---:|---|---|---|---|---|
+| Windows 11 Pro x64 | 26300 | 3.11.16 repository venv | standard user | en-US / en-US | source-tree and synthetic portable-release tests | Host run in this V09 pass |
+| Windows 11 Pro x64 host / Sandbox guest | 26300 host / 26100 guest | 3.11.16 repository base Python | WDAGUtilityAccount | host en-US; guest locale/UI not recorded | disposable Sandbox with networking disabled | Guest bootstrapper and 51 analyzer tests passed; host verified result and remote-session closure |
+
+Windows Sandbox is an additional isolated compatibility test, not evidence for
+Windows 10 host compatibility, non-English Windows UI, elevated collection, or
+an authenticated live host. Its Windows 10 Enterprise guest image does not
+establish support for a Windows 10 host. The 100k-event test is a representative
+synthetic upper-bound check; its 20-second safety bound and memory ceilings
+remain fixed.
 
 </details>
 
@@ -7357,7 +7386,7 @@ Binary EVTX and registry parsing, zipped bundles, report signing, redaction prof
 ### Lacuna Project History
 
 **Coverage:** project reports through 2026-12-01  
-**Current implementation baseline:** `0.4.0.dev0`  
+**Current implementation baseline:** `1.0.0`  
 **Current gate status:** [roadmap](roadmap.md#current-status)  
 **Active roadmap and backlog:** [roadmap](roadmap.md)
 
@@ -7500,9 +7529,12 @@ The remediation validation records 185 passed and 3 skipped, passing Ruff
 lint/Mypy, focused security and golden tests, offline builds, and the clean
 bundle check. Its independent review accepted the remediation-specific scope
 with documented deviations. It did not issue a new whole-tree acceptance.
-The latest gate audit still records 20 files needing Ruff formatting, five
+The gate audit at that time recorded 20 files needing Ruff formatting, five
 file-wide Mypy suppressions, and 282 CRLF-related `git diff --check` markers
-in four already-dirty files.
+in four already-dirty files. A follow-up working-tree validation on
+2026-12-01 passed Ruff formatting, Mypy without those suppressions, and
+whitespace checks. That follow-up did not provide the fresh independent
+whole-tree acceptance that remains required.
 
 The release-gate audit recommends holding formal whole-repository acceptance
 and public release until the supervisor reconciles status records and a fresh

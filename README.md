@@ -10,10 +10,11 @@ compromised or clean.
 
 ## Status
 
-Current development baseline: `0.4.0.dev0`; this is not a public release.
-Phase 1 was accepted with documented deviations. Windows 10 and non-English
-Windows UI compatibility remain unverified. V05–V10 and their current status
-are tracked in the [roadmap](project/docs/roadmap.md).
+Current release candidate: `1.0.0`; this is not yet publicly released.
+Milestone scope and status are recorded in the
+[roadmap](project/docs/roadmap.md). Windows 10 and non-English Windows UI
+compatibility have not been validated. See the
+[Windows distribution guide](docs/windows-portable.md) for standalone use.
 
 ## Install
 
@@ -25,8 +26,7 @@ uv sync --dev
 
 The analyzer works offline on Windows and Linux. The read-only collector
 requires Windows PowerShell 5.1. The [handbook](project/docs/handbook.md)
-contains investigator guidance, product contracts, security boundaries, and
-the portable Windows distribution instructions.
+contains investigator guidance, product contracts, and security boundaries.
 
 ## Quick start
 
@@ -82,7 +82,6 @@ All tests and synthetic fixtures are under [`project/tests/`](project/tests/).
 The [handbook](project/docs/handbook.md) is the consolidated reference; the
 [roadmap](project/docs/roadmap.md) is the only milestone plan, task board, and
 backlog. Milestone evidence and the report template are under [`reports/`](reports/).
-
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
