@@ -1,7 +1,8 @@
 #requires -Version 5.1
 [CmdletBinding()]
 param(
-    [string]$OutputRoot = 'dist\v0.4.0.dev0\windows\release-x64',
+    [string]$OutputRoot = 'dist\v1.0.0\windows\release-x64',
+    [string]$ReleaseRoot = 'release',
     [switch]$Offline
 )
 
@@ -12,6 +13,17 @@ if ([System.IO.Path]::IsPathRooted($OutputRoot)) {
     $output = [System.IO.Path]::GetFullPath($OutputRoot)
 } else {
     $output = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputRoot))
+$releaseRootPath = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $ReleaseRoot))
+$releasePrefix = $repoRoot.TrimEnd('\') + [System.IO.Path]::DirectorySeparatorChar
+if (-not $releaseRootPath.StartsWith($releasePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw 'ReleaseRoot must be a directory below the repository root.'
+}
+if (
+    $releaseRootPath.StartsWith($output.TrimEnd('\') + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase) -or
+    $output.StartsWith($releaseRootPath.TrimEnd('\') + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)
+) {
+    throw 'ReleaseRoot and OutputRoot must not contain one another.'
+}
 }
 $distPrefix = $distRoot + [System.IO.Path]::DirectorySeparatorChar
 if (-not $output.StartsWith($distPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -46,6 +58,13 @@ if (Test-Path -LiteralPath $output) {
     }
 } else {
     New-Item -ItemType Directory -Path $output -Force | Out-Null
+}
+if (Test-Path -LiteralPath $releaseRootPath) {
+    if (@(Get-ChildItem -LiteralPath $releaseRootPath -Force).Count -gt 0) {
+        throw 'ReleaseRoot must be empty; existing release output will not be overwritten.'
+    }
+} else {
+    New-Item -ItemType Directory -Path $releaseRootPath -Force | Out-Null
 }
 
 $python = Get-Command uv -ErrorAction SilentlyContinue
@@ -97,6 +116,12 @@ try {
             -Destination (Join-Path $appDirectory 'README.md')
         Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\release\Verify-LacunaRelease.ps1') `
             -Destination $appDirectory
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'packaging\windows\lacuna.cmd') `
+            -Destination $appDirectory
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'packaging\windows\install.ps1') `
+            -Destination $appDirectory
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'packaging\windows\uninstall.ps1') `
+            -Destination $appDirectory
 
         $pyinstallerVersion = & uv run --no-sync python -c `
             "from importlib.metadata import version; print(version('pyinstaller'))"
@@ -109,24 +134,32 @@ try {
             throw "Release manifest creation failed with exit code $LASTEXITCODE."
         }
 
-        $archivePath = Join-Path $output 'Lacuna-0.4.0.dev0-win-x64.zip'
         & uv run --no-sync python scripts\release\windows_release.py archive `
-            --release-dir $appDirectory --output $archivePath
+            --release-dir $appDirectory --output (Join-Path $releaseRootPath 'Lacuna-1.0.0-win-x64.zip')
         if ($LASTEXITCODE -ne 0) {
             throw "Distribution archive creation failed with exit code $LASTEXITCODE."
         }
 
-        $expectedRootItems = @(
-            'Lacuna',
-            'Lacuna-0.4.0.dev0-win-x64.zip',
-            'Lacuna-0.4.0.dev0-win-x64.zip.sha256'
-        )
+        $expectedRootItems = @('Lacuna')
         $actualRootItems = @(Get-ChildItem -LiteralPath $output -Force | ForEach-Object Name)
         if (
             $actualRootItems.Count -ne $expectedRootItems.Count -or
             @($actualRootItems | Where-Object { $_ -notin $expectedRootItems }).Count -gt 0
         ) {
             throw 'Unexpected files found in the release output directory.'
+        }
+        Copy-Item -LiteralPath $appDirectory -Destination $releaseRootPath -Recurse
+        $expectedReleaseItems = @(
+            'Lacuna',
+            'Lacuna-1.0.0-win-x64.zip',
+            'Lacuna-1.0.0-win-x64.zip.sha256'
+        )
+        $actualReleaseItems = @(Get-ChildItem -LiteralPath $releaseRootPath -Force | ForEach-Object Name)
+        if (
+            $actualReleaseItems.Count -ne $expectedReleaseItems.Count -or
+            @($actualReleaseItems | Where-Object { $_ -notin $expectedReleaseItems }).Count -gt 0
+        ) {
+            throw 'Unexpected files found in the release directory.'
         }
         Write-Output "Windows release built under $output."
     } finally {

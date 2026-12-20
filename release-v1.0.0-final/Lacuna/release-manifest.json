@@ -1,0 +1,228 @@
+{
+  "build_environment": {
+    "architecture": "AMD64",
+    "operating_system": "Windows",
+    "os_version": "10.0.26300",
+    "pyinstaller_version": "6.22.3",
+    "python_version": "3.13.17",
+    "source_revision": "17eeb8f574e4",
+    "source_tree_dirty": true,
+    "uv_lock_sha256": "efe2074d4bfd5081e54fc0f8d2bed4304badf5f06bb18ef6546b510b6c512459"
+  },
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "57b646d0e324e6f7f08da0ae892d84b571a206b64c9602c04f658de910c55a26",
+      "size": 11350
+    },
+    {
+      "path": "Lacuna.exe",
+      "sha256": "6c99e46dd032b1062aeaca7d69fe703bf1c314a0fd7327c8d25b08e44e43c628",
+      "size": 3702889
+    },
+    {
+      "path": "README.md",
+      "sha256": "8750ec339a8a7d99f8846cbad185faf54dae78da88f4869441b4d78df32bcf39",
+      "size": 5596
+    },
+    {
+      "path": "Verify-LacunaRelease.ps1",
+      "sha256": "d6bec1b6340b2eb7f90a1b91114ce72b0b208fce5497f41cb963dd00247333bc",
+      "size": 8005
+    },
+    {
+      "path": "_internal/VCRUNTIME140.dll",
+      "sha256": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+      "size": 178616
+    },
+    {
+      "path": "_internal/VCRUNTIME140_1.dll",
+      "sha256": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+      "size": 50112
+    },
+    {
+      "path": "_internal/_asyncio.pyd",
+      "sha256": "0e53f227048492830bf0328bbc3bebc336268821c88c1da1ba1711855b51cd01",
+      "size": 72928
+    },
+    {
+      "path": "_internal/_bz2.pyd",
+      "sha256": "0adf0680f54eec173401230df0aa561aa188c7f4d40e5f2ba790d333c6057d8d",
+      "size": 86752
+    },
+    {
+      "path": "_internal/_ctypes.pyd",
+      "sha256": "487d9041455132d74ed26c0eae514675c31010a926db0cd6c6f391fcccc66c42",
+      "size": 134368
+    },
+    {
+      "path": "_internal/_decimal.pyd",
+      "sha256": "7e8e5d026e22be2669b2ac6175fece6b7fbe2faf1e456fa4785130832d244955",
+      "size": 286432
+    },
+    {
+      "path": "_internal/_elementtree.pyd",
+      "sha256": "5436c3d722e4b7709d20cb9bbb8385253337651417cc6a5d447f7b9e8a9da7a9",
+      "size": 136416
+    },
+    {
+      "path": "_internal/_hashlib.pyd",
+      "sha256": "fc9075f3a836fdcbb826b541f4d1e9382d84c73f830f5f51f8ca3b9ccb9d42cb",
+      "size": 69344
+    },
+    {
+      "path": "_internal/_lzma.pyd",
+      "sha256": "09596ee41dadfabe006429f1cbb7505a3006daa80206ae2dd2d0d8d5936b6229",
+      "size": 159456
+    },
+    {
+      "path": "_internal/_multiprocessing.pyd",
+      "sha256": "56bc0f253e74f965d5565377e40737093ee084a8ca4b4347f2f6bb9c15661c6d",
+      "size": 38112
+    },
+    {
+      "path": "_internal/_overlapped.pyd",
+      "sha256": "b2dcaefadf6194783f24184fd074b83983091d46c6b50e88dc8a652a8569d614",
+      "size": 57568
+    },
+    {
+      "path": "_internal/_queue.pyd",
+      "sha256": "aa1bc394ac6ed619b2525e631665431e9fbd798cd7d8374755efed9c3d325539",
+      "size": 35552
+    },
+    {
+      "path": "_internal/_socket.pyd",
+      "sha256": "03ac131ec3fa4c550d36fa7c5cad3601cbe6c8f18e1a65b9bd8a65ce1131f9e1",
+      "size": 86752
+    },
+    {
+      "path": "_internal/_ssl.pyd",
+      "sha256": "74bfe7a396737cf5910cf4a789d9cf4263ba6ba93c994ce8d5e2f61fa972097d",
+      "size": 190688
+    },
+    {
+      "path": "_internal/_wmi.pyd",
+      "sha256": "927aab8eef564d2dee1bbcf8e11f488789f664eafb4a0d2aacd99e224be2f10a",
+      "size": 39648
+    },
+    {
+      "path": "_internal/base_library.zip",
+      "sha256": "c80c7a20e307b3deab120b08ff835e1a50b494379f11606cdda5a77ca8a6b22f",
+      "size": 1409453
+    },
+    {
+      "path": "_internal/lacuna/catalog/expectations.yaml",
+      "sha256": "5136af027f26a3ab011085b3fb92a349dbcfbfad7456c16788aaa186a19fc2dd",
+      "size": 8629
+    },
+    {
+      "path": "_internal/lacuna/collector/LacunaCollect.ps1",
+      "sha256": "1971a3546485a18e7459c9463a7f9dc41d169e11728365961a3193d4dc785b67",
+      "size": 40380
+    },
+    {
+      "path": "_internal/lacuna/report/templates/report.html.j2",
+      "sha256": "bb01ae1e9675bbad44a98721f05c1679dd4560dd025c79337a907b65508f0fa3",
+      "size": 8222
+    },
+    {
+      "path": "_internal/libcrypto-3.dll",
+      "sha256": "75495fe0e079ab00d49be740d3c710a0b94e3f74f9648cb7cc9f768fc7f52319",
+      "size": 6021880
+    },
+    {
+      "path": "_internal/libffi-8.dll",
+      "sha256": "eff52743773eb550fcc6ce3efc37c85724502233b6b002a35496d828bd7b280a",
+      "size": 39696
+    },
+    {
+      "path": "_internal/libssl-3.dll",
+      "sha256": "8957182a9c385bfd9f3f790921de2ddc614cf91f99edbed4e9e5446a46504e32",
+      "size": 1308920
+    },
+    {
+      "path": "_internal/markupsafe-3.0.4.dist-info/INSTALLER",
+      "sha256": "e6184ce10e266134fdcfa401e8f1a95005bcd4f18d16b62b757323e2833fe9a9",
+      "size": 2
+    },
+    {
+      "path": "_internal/markupsafe-3.0.4.dist-info/METADATA",
+      "sha256": "08fa79954ab288d778b0fee4f0e6c7dbc869e545a415747d1324622465d3b08d",
+      "size": 2764
+    },
+    {
+      "path": "_internal/markupsafe-3.0.4.dist-info/RECORD",
+      "sha256": "80d106303483696caf66a8cd181c8cc26615fc981e39ff83d481e31c97395d95",
+      "size": 1081
+    },
+    {
+      "path": "_internal/markupsafe-3.0.4.dist-info/REQUESTED",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    {
+      "path": "_internal/markupsafe-3.0.4.dist-info/WHEEL",
+      "sha256": "d0b50da07c4bbdca70f5d6ffc745e8cc4e635bbdfefc63803bb7c30c9e17b784",
+      "size": 101
+    },
+    {
+      "path": "_internal/markupsafe-3.0.4.dist-info/licenses/LICENSE.txt",
+      "sha256": "4631ec0db5fd90a547e336817264c6798214338146f8ac94b4a57f96ee8c9ec4",
+      "size": 1503
+    },
+    {
+      "path": "_internal/markupsafe-3.0.4.dist-info/top_level.txt",
+      "sha256": "ab2d0f9637b9209bafb020637a32728430a310075c0cb2bfd9a81571ec7c67a5",
+      "size": 11
+    },
+    {
+      "path": "_internal/markupsafe/_speedups.cp313-win_amd64.pyd",
+      "sha256": "bf15134d91924abcbd58664d7aa2a33549e31be7ff96d2397d9025737f6a7e26",
+      "size": 11776
+    },
+    {
+      "path": "_internal/pyexpat.pyd",
+      "sha256": "4095f444c5d0fe9d24c1a46a8630459f8488c5392dc82be9af67f4045ea9c368",
+      "size": 200416
+    },
+    {
+      "path": "_internal/python313.dll",
+      "sha256": "26026530507a7389e7892ce130e7c1753b32a2df03ec3721d45ad8c1705d40eb",
+      "size": 6142688
+    },
+    {
+      "path": "_internal/select.pyd",
+      "sha256": "f2b8f6008d9e8697700b73fd645a76d83e096e8214a6e31e644de32f56122f6a",
+      "size": 32992
+    },
+    {
+      "path": "_internal/unicodedata.pyd",
+      "sha256": "541f46cf1ab49239b008a563eee6762086c7288f64631cb5cf59451cf22fc70c",
+      "size": 712416
+    },
+    {
+      "path": "_internal/yaml/_yaml.cp313-win_amd64.pyd",
+      "sha256": "8b387cdcd88719896c4a5957bd51807f30418ddf645bc9ea8ef3a098fc9c0e71",
+      "size": 252416
+    },
+    {
+      "path": "install.ps1",
+      "sha256": "647eb106d07f0cd31532888d4109abc5c933887c6e1ce386392ae471c3b65a36",
+      "size": 4627
+    },
+    {
+      "path": "lacuna.cmd",
+      "sha256": "2bd5e0e4eea1f2a1997aa0c59a1ae2fc88bbb93a942830595766b747b507e933",
+      "size": 85
+    },
+    {
+      "path": "uninstall.ps1",
+      "sha256": "922802ba6fd5e92992d28684d6a4c54d5a400fdcde512fa0fa17f1592c747b22",
+      "size": 2811
+    }
+  ],
+  "product": "Lacuna",
+  "schema": "lacuna.release/1",
+  "target": "windows-x64",
+  "version": "1.0.0"
+}

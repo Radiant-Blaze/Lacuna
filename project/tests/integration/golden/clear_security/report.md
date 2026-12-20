@@ -1,5 +1,16 @@
 # Lacuna evidence trust assessment — WS-01
 
+## Contents
+
+- [Bundle metadata](#bundle-metadata)
+- [Summary](#summary)
+- [Findings](#findings)
+- [Source inventory](#source-inventory)
+- [Expectations](#expectations)
+- [Coverage](#coverage)
+- [Method and limitations](#method-and-limitations)
+- [Reproduction](#reproduction)
+
 ## Bundle metadata
 - Bundle ID: clear-security-synthetic
 - Manifest SHA-256: 75a60b07a1a72926079bbf98bccaf3022bae332ee8e7509325ad224f780f48fb
@@ -74,7 +85,7 @@ Recommendations:
 | file\_creation | blind | evtx-sysmon |  |
 
 ## Method and limitations
-- Tool: lacuna 0.4.0.dev0
+- Tool: lacuna 1.0.0
 - Catalog: 1 (SHA-256 5136af027f26a3ab011085b3fb92a349dbcfbfad7456c16788aaa186a19fc2dd)
 - Limits: max\_events\_total=1000000; max\_source\_bytes=536870912
 - Heuristic rules; see the Domain model and limitations in the Lacuna handbook \(§15\).

@@ -28,7 +28,14 @@ def _event(hour: int, code: int, channel: str, **fields: str) -> EventSpec:
 
 
 def finding_scenario(
-    root: Path, finding_id: str, *, negative: bool = False, suppressed: bool = False
+    root: Path,
+    finding_id: str,
+    *,
+    negative: bool = False,
+    suppressed: bool = False,
+    service_event_code: int = 1100,
+    service_name: str = "Windows Event Log",
+    service_state: str = "stopped",
 ) -> Path:
     """Create a minimal synthetic bundle exercising one finding trigger."""
     builder = BundleBuilder(
@@ -94,7 +101,15 @@ def finding_scenario(
                 )
             ]
         elif finding_id == "LAC-EV-003":
-            sec = [_event(1, 1100, "Security")]
+            if service_event_code == 1100:
+                sec = [_event(1, service_event_code, "Security")]
+            else:
+                fields = (
+                    {"param1": service_name, "param2": service_state}
+                    if service_event_code in (7036, 7040)
+                    else {}
+                )
+                system = [_event(1, service_event_code, "System", **fields)]
         elif finding_id == "LAC-EV-004":
             sec = [_event(h, 4624, "Security") for h in range(9)]
             sec.extend((_event(22, 4624, "Security"), _event(23, 4624, "Security")))

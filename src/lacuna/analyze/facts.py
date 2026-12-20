@@ -4,7 +4,7 @@ from pathlib import PurePath
 
 from lacuna.model.bundle import LoadedBundle
 from lacuna.model.events import EvidenceEvent, TimeWindow
-from lacuna.model.facts import FactStore, merge_facts
+from lacuna.model.facts import FactStore, FactValue, merge_facts
 from lacuna.model.ingest import IngestedBundle
 
 CONTINUITY_SOURCE_IDS = (
@@ -14,6 +14,25 @@ CONTINUITY_SOURCE_IDS = (
     "evtx-powershell",
     "evtx-powershell-core",
 )
+
+
+def is_eventlog_service_stopped(event: EvidenceEvent) -> bool:
+    if event.event_code != 7036:
+        return False
+    fields = {key.casefold(): value.strip().casefold() for key, value in event.fields.items()}
+    service = (
+        fields.get("param1")
+        or fields.get("servicename")
+        or fields.get("service_name")
+        or fields.get("service")
+    )
+    state = (
+        fields.get("param2")
+        or fields.get("state")
+        or fields.get("servicestate")
+        or fields.get("service_state")
+    )
+    return service in {"eventlog", "windows event log"} and state == "stopped"
 
 
 def resolve_window(bundle: LoadedBundle, ingested: IngestedBundle) -> TimeWindow:
@@ -41,7 +60,7 @@ def build_facts(
     bundle: LoadedBundle, ingested: IngestedBundle, window: TimeWindow
 ) -> tuple[FactStore, tuple[str, ...]]:
     warnings: list[str] = []
-    parser_items: list[tuple[str, int, Mapping[str, object]]] = []
+    parser_items: list[tuple[str, int, Mapping[str, FactValue]]] = []
     for source_id in sorted(ingested.sources):
         source = ingested.sources[source_id]
         priority = (
@@ -49,7 +68,7 @@ def build_facts(
         )
         parser_items.append((source_id, priority, source.facts))
 
-    merged: dict[str, object] = dict(merge_facts(tuple(parser_items)).as_dict())
+    merged: dict[str, FactValue] = dict(merge_facts(tuple(parser_items)).as_dict())
     events = tuple(event for event in ingested.events if _in_window(event, window))
 
     collected_by_source = {ref.id: ref.collected_utc for ref in bundle.manifest.sources}
@@ -61,21 +80,27 @@ def build_facts(
         + timedelta(seconds=300)
     )
     for ref in sorted(bundle.manifest.sources, key=lambda item: item.id):
-        source = ingested.sources.get(ref.id)
+        ingested_source = ingested.sources.get(ref.id)
         source_events = tuple(
-            event for event in (source.events if source else ()) if _in_window(event, window)
+            event
+            for event in (ingested_source.events if ingested_source else ())
+            if _in_window(event, window)
         )
-        merged[f"source.{ref.id}.present"] = source is not None
+        merged[f"source.{ref.id}.present"] = ingested_source is not None
         merged[f"source.{ref.id}.kind"] = ref.kind
         merged[f"source.{ref.id}.events"] = len(source_events)
-        merged[f"source.{ref.id}.artifacts"] = len(source.artifacts) if source else 0
+        merged[f"source.{ref.id}.artifacts"] = (
+            len(ingested_source.artifacts) if ingested_source else 0
+        )
         merged[f"source.{ref.id}.first_utc"] = min(
             (event.timestamp_utc for event in source_events), default=None
         )
         merged[f"source.{ref.id}.last_utc"] = max(
             (event.timestamp_utc for event in source_events), default=None
         )
-        merged[f"source.{ref.id}.parse_errors"] = source.stats.parse_errors if source else 0
+        merged[f"source.{ref.id}.parse_errors"] = (
+            ingested_source.stats.parse_errors if ingested_source else 0
+        )
         merged[f"source.{ref.id}.suppressed"] = False
         merged[f"source.{ref.id}.suppression_reason"] = "none"
         merged[f"source.{ref.id}.channel"] = ref.channel
@@ -98,11 +123,7 @@ def build_facts(
                 for source_id, source in ingested.sources.items():
                     if source.ref.channel and source.ref.channel.casefold() in text:
                         suppress(source_id, "clear_104")
-        elif (
-            code in (1100, 6006)
-            or code in (7036, 7040)
-            and ("eventlog" in text or "windows event log" in text)
-        ):
+        elif code in (1100, 6006) or is_eventlog_service_stopped(event):
             suppress("evtx-security", "service_stop")
             suppress("evtx-system", "service_stop")
         elif code == 4 and "sysmon" in (event.channel or "").casefold() and "stop" in text:
@@ -197,6 +218,3 @@ def build_facts(
     if bundle.manifest.window is None:
         warnings.append("window_inferred")
     return final, tuple(warnings)
-
-
-# mypy: ignore-errors

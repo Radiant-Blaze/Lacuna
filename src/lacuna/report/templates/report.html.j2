@@ -32,6 +32,12 @@
     <a href="#coverage">Coverage</a> |
     <a href="#method">Method and provenance</a>
   </nav>
+{% if report.findings %}
+  <nav aria-label="Finding index">
+    <strong>Findings:</strong>
+{% for finding in report.findings %}{% if finding.instance_id in finding_ids %}<a href="#finding-{{ finding.instance_id }}">{{ finding.instance_id }}</a>{% else %}{{ finding.instance_id }}{% endif %}{% if not loop.last %} | {% endif %}{% endfor %}
+  </nav>
+{% endif %}
 
   <h2 id="bundle-metadata">Bundle metadata</h2>
   <dl>

@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 
 from fixtures.builders import (
@@ -181,6 +182,111 @@ def test_empty_json_sources_are_distinct(tmp_path):
 
     assert ingested.sources["channels"].stats.events == 0
     assert ingested.facts.get("artifact.prefetch.count") == 0
+
+
+def test_channel_json_malformed_records_and_duplicate_names_are_explicit(tmp_path):
+    builder = BundleBuilder(tmp_path / "bundle")
+    document = {
+        "schema": "lacuna.channels/1",
+        "channels": [
+            None,
+            {"log_name": ""},
+            {
+                "log_name": "Security",
+                "is_enabled": "yes",
+                "maximum_size_bytes": True,
+                "record_count": False,
+                "last_write_utc": "not-a-timestamp",
+                "log_mode": 3,
+            },
+            {"log_name": "security", "is_enabled": True},
+            {
+                "log_name": "Microsoft-Windows-Sysmon/Operational",
+                "is_enabled": True,
+                "maximum_size_bytes": 4096,
+                "record_count": 8,
+            },
+        ],
+    }
+    builder.add_raw_source(
+        "channels",
+        "channels_json",
+        "sources/channels.json",
+        json.dumps(document).encode("utf-8"),
+    )
+    bundle = load_bundle(builder.write())
+
+    source = ingest_bundle(bundle, limits=Limits()).sources["channels"]
+
+    assert source.facts["config.channel.security.enabled"] is None
+    assert source.facts["config.channel.security.max_size_bytes"] is None
+    assert source.facts["config.channel.security.record_count"] is None
+    assert source.facts["config.channel.sysmon_operational.enabled"] is True
+    assert source.facts["config.channel.microsoft_windows_sysmon_operational.record_count"] == 8
+    assert {warning.code for warning in source.warnings} >= {
+        "malformed_record",
+        "duplicate_channel",
+    }
+
+
+def test_file_listing_keeps_empty_distinct_from_malformed_entries(tmp_path):
+    builder = BundleBuilder(tmp_path / "bundle")
+    document = {
+        "schema": "lacuna.file_listing/1",
+        "artifact": "prefetch",
+        "files": [
+            None,
+            {},
+            {"name": "SYNTHETIC.EXE-12345678.pf", "modified_utc": 7, "size": 12},
+        ],
+    }
+    builder.add_raw_source(
+        "prefetch",
+        "file_listing_json",
+        "sources/prefetch.json",
+        json.dumps(document).encode("utf-8"),
+    )
+    bundle = load_bundle(builder.write())
+
+    source = ingest_bundle(bundle, limits=Limits()).sources["prefetch"]
+
+    assert source.stats.artifacts == 1
+    assert source.facts["artifact.prefetch.count"] == 1
+    assert sum(warning.code == "malformed_record" for warning in source.warnings) == 3
+
+
+def test_host_snapshot_invalid_values_remain_unknown(tmp_path):
+    builder = BundleBuilder(tmp_path / "bundle")
+    document = {
+        "schema": "lacuna.host/1",
+        "elevated": "true",
+        "host": {"name": 4},
+        "services": [],
+        "defender": [],
+        "powershell": {"winps": {"script_block_logging": "enabled"}},
+        "artifacts": {
+            "prefetch": {"present": "yes", "file_count": True},
+            "amcache": {"present": None},
+        },
+    }
+    builder.add_raw_source(
+        "host",
+        "host_json",
+        "sources/host.json",
+        json.dumps(document).encode("utf-8"),
+    )
+    bundle = load_bundle(builder.write())
+
+    source = ingest_bundle(bundle, limits=Limits()).sources["host"]
+
+    assert source.facts["config.host.elevated"] is None
+    assert source.facts["config.host.name"] is None
+    assert source.facts["config.sysmon.service_state"] == "absent"
+    assert source.facts["config.defender.realtime_enabled"] is None
+    assert source.facts["config.powershell.winps_script_block_logging"] is None
+    assert source.facts["config.artifacts.prefetch_present"] is None
+    assert source.facts["config.artifacts.prefetch_count"] is None
+    assert source.facts["config.artifacts.amcache_present"] is None
 
 
 def test_xml_entity_is_rejected(tmp_path):

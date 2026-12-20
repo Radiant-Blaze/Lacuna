@@ -143,8 +143,8 @@ def _project_info() -> tuple[Path, str]:
         version = project["project"]["version"]
     except (OSError, KeyError, TypeError, tomllib.TOMLDecodeError) as exc:
         raise ReleaseError(f"cannot read project version: {exc}") from exc
-    if version != "0.4.0.dev0":
-        raise ReleaseError(f"expected project version 0.4.0.dev0, found {version!r}")
+    if version != "1.0.0":
+        raise ReleaseError(f"expected project version 1.0.0, found {version!r}")
     return project_root, version
 
 
@@ -264,7 +264,7 @@ def _parse_manifest(root: Path) -> dict[str, Any]:
     if (
         document["schema"] != MANIFEST_SCHEMA
         or document["product"] != "Lacuna"
-        or document["version"] != "0.4.0.dev0"
+        or document["version"] != "1.0.0"
         or document["target"] != "windows-x64"
     ):
         raise ReleaseError("unsupported release manifest identity")

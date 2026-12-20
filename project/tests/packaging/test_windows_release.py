@@ -33,7 +33,7 @@ def make_release(root: Path) -> Path:
 def test_release_manifest_detects_tampering_and_unexpected_files(tmp_path: Path) -> None:
     release = make_release(tmp_path)
     manifest = verify_release(release)
-    assert manifest["version"] == "0.4.0.dev0"
+    assert manifest["version"] == "1.0.0"
     assert len(manifest["files"]) == 3
 
     (release / "Lacuna.exe").write_bytes(b"changed")
@@ -150,7 +150,7 @@ def test_powershell_verifier_accepts_and_rejects_release(tmp_path: Path) -> None
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == ["Release integrity verified: 3 files; Lacuna 0.4.0.dev0."]
+    assert result.stdout.splitlines() == ["Release integrity verified: 3 files; Lacuna 1.0.0."]
 
     (release / "extra.txt").write_text("unexpected\n", encoding="utf-8")
     rejected = subprocess.run(

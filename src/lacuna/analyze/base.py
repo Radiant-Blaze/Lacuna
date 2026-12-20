@@ -6,7 +6,7 @@ from typing import Protocol
 
 from lacuna.model.bundle import LoadedBundle
 from lacuna.model.events import EventIndex, TimeWindow
-from lacuna.model.facts import FactStore
+from lacuna.model.facts import FactStore, FactValue
 from lacuna.model.findings import FindingDraft
 from lacuna.model.ingest import IngestedBundle
 from lacuna.security.limits import Limits
@@ -36,6 +36,14 @@ class AnalysisContext:
     index: EventIndex
     options: AnalysisOptions
     warnings: tuple[str, ...]
+
+
+def fact_count(value: FactValue | None) -> int:
+    if not value:
+        return 0
+    if isinstance(value, (int, float, str)):
+        return int(value)
+    raise TypeError(f"expected a numeric count fact, got {type(value).__name__}")
 
 
 class Analyzer(Protocol):

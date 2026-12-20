@@ -117,7 +117,7 @@ try {
     if (
         $manifest.schema -ne 'lacuna.release/1' -or
         $manifest.product -ne 'Lacuna' -or
-        $manifest.version -ne '0.4.0.dev0' -or
+        $manifest.version -ne '1.0.0' -or
         $manifest.target -ne 'windows-x64'
     ) {
         throw "Unsupported release manifest."

@@ -1,14 +1,16 @@
 import hashlib
 from dataclasses import dataclass
 from datetime import datetime
+from operator import ge, gt, le, lt
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from lacuna.analyze.base import AnalysisContext
+from lacuna.analyze.base import AnalysisContext, fact_count
 from lacuna.analyze.partial import limited_sources_for_fact, source_event_limited
 from lacuna.errors import AnalysisError
+from lacuna.model.facts import FactValue
 from lacuna.model.findings import (
     Confidence,
     EvidenceRef,
@@ -38,6 +40,12 @@ class Catalog:
 
 def _default_catalog() -> Path:
     return Path(__file__).resolve().parents[1] / "catalog" / "expectations.yaml"
+
+
+def _string_tuple(value: object, field_name: str) -> tuple[str, ...]:
+    if not isinstance(value, (list, tuple)) or not all(isinstance(item, str) for item in value):
+        raise AnalysisError(f"invalid finding definition field: {field_name}")
+    return tuple(item for item in value if isinstance(item, str))
 
 
 def load_catalog(path: Path | None = None) -> Catalog:
@@ -115,25 +123,34 @@ def load_catalog(path: Path | None = None) -> Catalog:
     return Catalog(str(data.get("version")), hashlib.sha256(data_bytes).hexdigest(), tuple(result))
 
 
-def _operator(op: str, actual: Any, expected: Any) -> bool:
+def _operator(op: str, actual: FactValue, expected: object) -> bool:
     if op == "exists":
         return actual is not None
     if op == "eq":
-        return actual == expected
+        return bool(actual == expected)
     if op == "neq":
-        return actual != expected
-    if op == "lt":
-        return actual is not None and actual < expected
-    if op == "lte":
-        return actual is not None and actual <= expected
-    if op == "gt":
-        return actual is not None and actual > expected
-    if op == "gte":
-        return actual is not None and actual >= expected
+        return bool(actual != expected)
+    if op in {"lt", "lte", "gt", "gte"}:
+        if actual is None:
+            return False
+        comparator = {"lt": lt, "lte": le, "gt": gt, "gte": ge}[op]
+        if isinstance(actual, datetime) and isinstance(expected, datetime):
+            return bool(comparator(actual, expected))
+        if isinstance(actual, (int, float)) and isinstance(expected, (int, float)):
+            return bool(comparator(actual, expected))
+        if isinstance(actual, str) and isinstance(expected, str):
+            return bool(comparator(actual, expected))
+        raise AnalysisError("catalog comparison uses incompatible value types")
     if op == "in":
+        if not isinstance(expected, (str, tuple, list, set, frozenset, dict)):
+            raise AnalysisError("catalog membership expects a collection")
         return actual in expected
     if op == "contains":
-        return expected in actual if actual is not None else False
+        if actual is None:
+            return False
+        if not isinstance(actual, (str, tuple)):
+            raise AnalysisError("catalog contains expects a string or tuple fact")
+        return expected in actual
     raise AnalysisError(f"unknown catalog operator: {op}")
 
 
@@ -256,7 +273,7 @@ def evaluate_expectations(
                     ):
                         source_present = True
                         source_suppressed = ctx.facts.get(f"source.{source_id}.suppressed") is True
-                        parse_errors = ctx.facts.get(f"source.{source_id}.parse_errors") or 0
+                        parse_errors = fact_count(ctx.facts.get(f"source.{source_id}.parse_errors"))
                         if source.stats.events == 0 and parse_errors > 0:
                             reason = "source_parse_failure"
                             status = "indeterminate"
@@ -398,8 +415,8 @@ def evaluate_expectations(
                 {"expectation": expectation.id},
                 alternatives,
                 recommendations,
-                tuple(definition["attack"]),
-                tuple(definition["references"]),
+                _string_tuple(definition["attack"], "attack"),
+                _string_tuple(definition["references"], "references"),
                 (evidence_source,),
                 (),
                 trust,
@@ -417,6 +434,3 @@ def evaluate_expectations(
         )
         results.append((result, finding_drafts))
     return tuple(results)
-
-
-# mypy: ignore-errors

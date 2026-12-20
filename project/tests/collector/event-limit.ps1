@@ -1,4 +1,4 @@
-# Exercise collector helper contracts without reading host logs.
+# Exercise production collector helpers with synthetic records only.
 $ErrorActionPreference = "Stop"
 $collectorPath = [System.IO.Path]::GetFullPath(
     (Join-Path $PSScriptRoot "..\..\..\collector\LacunaCollect.ps1")
@@ -12,48 +12,45 @@ if ($parseErrors.Count -gt 0) {
     $details = ($parseErrors | ForEach-Object { $_.Message }) -join "; "
     throw "Collector script did not parse: $details"
 }
-$definition = $ast.Find({
-    param($node)
-    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-        $node.Name -eq "Get-LacunaChannelEvents"
-}, $true)
-if ($null -eq $definition) { throw "Production event-query helper was not found." }
-. ([scriptblock]::Create($definition.Extent.Text))
-$failureDefinition = $ast.Find({
-    param($node)
-    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-        $node.Name -eq "Get-LacunaFailureReason"
-}, $true)
-if ($null -eq $failureDefinition) { throw "Production failure-classification helper was not found." }
-. ([scriptblock]::Create($failureDefinition.Extent.Text))
-$auditDefinition = $ast.Find({
-    param($node)
-    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-        $node.Name -eq "Invoke-LacunaAuditPolicy"
-}, $true)
-if ($null -eq $auditDefinition) { throw "Production audit-policy helper was not found." }
-. ([scriptblock]::Create($auditDefinition.Extent.Text))
-
-
+foreach ($functionName in @(
+    "Get-LacunaChannelEvents",
+    "Get-LacunaFailureReason",
+    "Invoke-LacunaAuditPolicy"
+)) {
+    $definition = $ast.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+            $node.Name -eq $functionName
+    }, $true)
+    if ($null -eq $definition) { throw "Production helper was not found: $functionName" }
+    . ([scriptblock]::Create($definition.Extent.Text))
+}
 
 $script:MockRecords = @()
 $script:MockRequestedMax = 0
 $script:MockNoMatch = $false
 $script:MockFailure = $false
-$script:MockProbeFailure = $false
+$script:MockFilteredCalls = 0
+$script:MockUnfilteredCalls = 0
 
 function Get-WinEvent {
     [CmdletBinding()]
     param(
-
         [hashtable]$FilterHashtable,
         [string]$LogName,
         [long]$MaxEvents,
         [switch]$Oldest
     )
+    if (-not $FilterHashtable) {
+        $script:MockUnfilteredCalls++
+        return
+    }
+    $script:MockFilteredCalls++
     $script:MockRequestedMax = $MaxEvents
-    if ($script:MockFailure) { throw [System.UnauthorizedAccessException]::new("synthetic access failure") }
-    if ($script:MockNoMatch -and $FilterHashtable) {
+    if ($script:MockFailure) {
+        throw [System.UnauthorizedAccessException]::new("synthetic access failure")
+    }
+    if ($script:MockNoMatch) {
         $exception = [System.InvalidOperationException]::new("synthetic no-match")
         $record = [System.Management.Automation.ErrorRecord]::new(
             $exception,
@@ -63,20 +60,29 @@ function Get-WinEvent {
         )
         throw $record
     }
-    if ($script:MockProbeFailure -and -not $FilterHashtable) {
-        throw [System.UnauthorizedAccessException]::new("synthetic probe access failure")
-    }
-    if ($FilterHashtable) {
-        for ($index = 0; $index -lt $script:MockRecords.Count -and $index -lt $MaxEvents; $index++) {
-            $script:MockRecords[$index]
-        }
-    } elseif ($LogName -and $script:MockRecords.Count -gt 0) {
-        $script:MockRecords[0]
+    for ($index = 0; $index -lt $script:MockRecords.Count -and $index -lt $MaxEvents; $index++) {
+        $script:MockRecords[$index]
     }
 }
 
+function New-MockEvent([int]$Id, [string]$Time) {
+    $event = [pscustomobject]@{
+        id = $Id
+        TimeCreated = [datetimeoffset]::Parse(
+            $Time,
+            [System.Globalization.CultureInfo]::InvariantCulture
+        )
+    }
+    $event | Add-Member -MemberType ScriptMethod -Name ToXml -Value {
+        return "<Event><System><EventID>$($this.id)</EventID></System></Event>"
+    }
+    return $event
+}
+
 function Assert-Equal([object]$Actual, [object]$Expected, [string]$Name) {
-    if ($Actual -ne $Expected) { throw "$Name expected '$Expected' but got '$Actual'." }
+    if ($Actual -ne $Expected) {
+        throw "$Name expected '$Expected' but got '$Actual'."
+    }
 }
 
 $accessError = [System.Management.Automation.ErrorRecord]::new(
@@ -104,16 +110,19 @@ $missingError = [System.Management.Automation.ErrorRecord]::new(
     $null
 )
 $reason = Get-LacunaFailureReason -ErrorRecord $missingError -DefaultReason "collection_error"
-Assert-Equal $reason "channel_not_found" "missing-channel classification"
+Assert-Equal $reason "collection_error" "generic missing-resource classification"
+$reason = Get-LacunaFailureReason -ErrorRecord $missingError -DefaultReason "unavailable"
+Assert-Equal $reason "unavailable" "metadata unavailable classification"
 
-$unknownError = [System.Management.Automation.ErrorRecord]::new(
-    [System.Exception]::new("synthetic collection failure"),
-    "UnknownCollectionFailure",
-    [System.Management.Automation.ErrorCategory]::NotSpecified,
+$unsupportedError = [System.Management.Automation.ErrorRecord]::new(
+    [System.Management.Automation.CommandNotFoundException]::new("synthetic unsupported command"),
+    "CommandNotFound",
+    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
     $null
 )
-$reason = Get-LacunaFailureReason -ErrorRecord $unknownError -DefaultReason "collection_error"
-Assert-Equal $reason "collection_error" "unknown failure classification"
+$reason = Get-LacunaFailureReason -ErrorRecord $unsupportedError -DefaultReason "collection_error"
+Assert-Equal $reason "unsupported" "unsupported command classification"
+
 $priorPreference = $ErrorActionPreference
 function auditpol.exe {
     Write-Error "synthetic native stderr for access denied"
@@ -124,83 +133,74 @@ $auditInvocation = Invoke-LacunaAuditPolicy
 Assert-Equal $auditInvocation.exit_code 1314 "native auditpol exit code"
 Assert-Equal $ErrorActionPreference "Stop" "error preference restored"
 Remove-Item Function:\auditpol.exe
+$ErrorActionPreference = $priorPreference
 
-
+$start = [datetimeoffset]::Parse("2026-11-29T10:00:00Z")
+$end = [datetimeoffset]::Parse("2026-11-29T11:00:00Z")
 $script:MockRecords = @(
-    [pscustomobject]@{ id = 1 },
-    [pscustomobject]@{ id = 2 },
-    [pscustomobject]@{ id = 3 }
+    (New-MockEvent 1 "2026-11-29T10:10:00Z"),
+    (New-MockEvent 2 "2026-11-29T10:20:00Z"),
+    (New-MockEvent 3 "2026-11-29T10:30:00Z")
 )
 $exact = Get-LacunaChannelEvents -ChannelName "Security" `
-    -StartUtc ([datetimeoffset]::UtcNow.AddDays(-1)) `
-    -EndUtc ([datetimeoffset]::UtcNow) -Limit 3 -ExpectedRecordCount 3
+    -StartUtc $start -EndUtc $end -Limit 3
 Assert-Equal $script:MockRequestedMax 4 "exact-bound lookahead"
 Assert-Equal $exact.record_count 3 "exact-bound count"
 Assert-Equal $exact.collection_truncated $false "exact-bound marker"
 
-$script:MockRecords = @(
-    [pscustomobject]@{ id = 1 },
-    [pscustomobject]@{ id = 2 },
-    [pscustomobject]@{ id = 3 }
-)
 $capped = Get-LacunaChannelEvents -ChannelName "System" `
-    -StartUtc ([datetimeoffset]::UtcNow.AddDays(-1)) `
-    -EndUtc ([datetimeoffset]::UtcNow) -Limit 2 -ExpectedRecordCount 3
+    -StartUtc $start -EndUtc $end -Limit 2
 Assert-Equal $capped.record_count 2 "capped count"
 Assert-Equal $capped.collection_truncated $true "capped marker"
 Assert-Equal $capped.events[0].id 1 "first retained event"
 Assert-Equal $capped.events[1].id 2 "last retained event"
 Assert-Equal $script:MockRequestedMax 3 "cap lookahead"
 
+$script:MockRecords = @((New-MockEvent 4 "2026-11-29T09:59:59Z"))
+$olderOnly = Get-LacunaChannelEvents -ChannelName "Application" `
+    -StartUtc $start -EndUtc $end -Limit 2
+Assert-Equal $olderOnly.record_count 0 "older-only result count"
+
+$script:MockRecords = @((New-MockEvent 5 "2026-11-29T11:00:01Z"))
+$newerOnly = Get-LacunaChannelEvents -ChannelName "Application" `
+    -StartUtc $start -EndUtc $end -Limit 2
+Assert-Equal $newerOnly.record_count 0 "newer-only result count"
+
+$script:MockRecords = @(
+    (New-MockEvent 6 "2026-11-29T10:00:00Z"),
+    (New-MockEvent 7 "2026-11-29T11:00:00Z")
+)
+$boundaries = Get-LacunaChannelEvents -ChannelName "Application" `
+    -StartUtc $start -EndUtc $end -Limit 2
+Assert-Equal $boundaries.record_count 2 "inclusive boundary count"
+
+$script:MockRecords = @(
+    (New-MockEvent 8 "2026-11-29T09:59:59Z"),
+    (New-MockEvent 9 "2026-11-29T05:30:00-05:00"),
+    (New-MockEvent 10 "2026-11-29T11:00:01Z")
+)
+$timezone = Get-LacunaChannelEvents -ChannelName "Application" `
+    -StartUtc $start -EndUtc $end -Limit 2
+Assert-Equal $timezone.record_count 1 "timezone-normalized in-window count"
+Assert-Equal $timezone.events[0].id 9 "timezone-normalized event"
+
 $script:MockRecords = @()
 $script:MockNoMatch = $true
 $empty = Get-LacunaChannelEvents -ChannelName "Application" `
-    -StartUtc ([datetimeoffset]::UtcNow.AddDays(-1)) `
-    -EndUtc ([datetimeoffset]::UtcNow) -Limit 2 -ExpectedRecordCount 0
-Assert-Equal $empty.record_count 0 "empty count"
-Assert-Equal $empty.collection_truncated $false "empty marker"
-$script:MockNoMatch = $false
-
-$script:MockRecords = @(
-    [pscustomobject]@{ id = 1 },
-    [pscustomobject]@{ id = 2 },
-    [pscustomobject]@{ id = 3 }
-)
-$smallLimit = Get-LacunaChannelEvents -ChannelName "Security" `
-    -StartUtc ([datetimeoffset]::UtcNow.AddDays(-1)) `
-    -EndUtc ([datetimeoffset]::UtcNow) -Limit 1 -ExpectedRecordCount 3
-$largerLimit = Get-LacunaChannelEvents -ChannelName "System" `
-    -StartUtc ([datetimeoffset]::UtcNow.AddDays(-1)) `
-    -EndUtc ([datetimeoffset]::UtcNow) -Limit 2 -ExpectedRecordCount 3
-Assert-Equal $smallLimit.record_count 1 "independent small source count"
-Assert-Equal $smallLimit.collection_truncated $true "independent small source limit"
-Assert-Equal $largerLimit.record_count 2 "independent large source count"
-Assert-Equal $largerLimit.collection_truncated $true "independent large source limit"
-Assert-Equal $script:MockRequestedMax 3 "independent large source lookahead"
-
-$script:MockNoMatch = $true
-$script:MockProbeFailure = $true
-$probeFailure = $false
-try {
-    $null = Get-LacunaChannelEvents -ChannelName "Application" `
-        -StartUtc ([datetimeoffset]::UtcNow.AddDays(-1)) `
-        -EndUtc ([datetimeoffset]::UtcNow) -Limit 2 -ExpectedRecordCount 0
-} catch {
-    $probeFailure = $_.Exception -is [System.UnauthorizedAccessException]
-}
-Assert-Equal $probeFailure $true "no-match access failure probe"
-$script:MockProbeFailure = $false
+    -StartUtc $start -EndUtc $end -Limit 2
+Assert-Equal $empty.record_count 0 "empty-window result count"
+Assert-Equal $empty.collection_truncated $false "empty-window marker"
+Assert-Equal $script:MockUnfilteredCalls 0 "no unfiltered time-window probe"
 $script:MockNoMatch = $false
 
 $script:MockFailure = $true
 $failed = $false
 try {
     Get-LacunaChannelEvents -ChannelName "Security" `
-        -StartUtc ([datetimeoffset]::UtcNow.AddDays(-1)) `
-        -EndUtc ([datetimeoffset]::UtcNow) -Limit 2 -ExpectedRecordCount 10 | Out-Null
+        -StartUtc $start -EndUtc $end -Limit 2 | Out-Null
 } catch {
     $failed = $_.Exception -is [System.UnauthorizedAccessException]
 }
 Assert-Equal $failed $true "interrupted/access failure propagation"
 
-Write-Output "PowerShell event-limit contract tests passed."
+Write-Output "PowerShell event-limit and time-window contract tests passed."

@@ -164,6 +164,9 @@ def test_json_sorted_keys_and_required_finding_fields() -> None:
 
 def test_markdown_escapes_table_and_has_no_raw_html() -> None:
     rendered = MarkdownReportWriter().render(_report())
+    assert "## Contents" in rendered
+    assert "[Bundle metadata](#bundle-metadata)" in rendered
+    assert "[Method and limitations](#method-and-limitations)" in rendered
     assert "## Findings" in rendered
     assert "<script>" not in rendered
     assert "&lt;" in rendered
@@ -177,6 +180,8 @@ def test_html_is_autoescaped_and_csp_present() -> None:
     assert "<script>" not in rendered
     assert "&lt;script&gt;" in rendered
     assert 'aria-label="Report sections"' in rendered
+    assert 'aria-label="Finding index"' in rendered
+    assert 'href="#finding-LAC-EV-001:test"' in rendered
     assert 'href="#source-evtx-security"' in rendered
     assert 'href="#finding-LAC-EV-001:test"' in rendered
 

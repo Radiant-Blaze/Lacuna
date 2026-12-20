@@ -163,7 +163,14 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--out", type=Path, required=True)
     collect.add_argument("--start", required=True)
     collect.add_argument("--end", required=True)
-    collect.add_argument("--channels")
+    collect.add_argument(
+        "--sources",
+        help="comma-separated source families; omitted preserves legacy all-source collection",
+    )
+    collect.add_argument(
+        "--channels",
+        help="comma-separated event channels; omitted selects the legacy channel defaults",
+    )
     collect.add_argument("--max-events-per-channel", type=_positive_int, default=200000)
     collect.add_argument("--dry-run", action="store_true")
     return parser

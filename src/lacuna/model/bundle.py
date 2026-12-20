@@ -33,6 +33,28 @@ SUPPORTED_SOURCE_KINDS = frozenset(
 )
 _SOURCE_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 _SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
+_COLLECTION_FAMILIES = frozenset(
+    {
+        "event-logs",
+        "audit-policy",
+        "channel-state",
+        "host-metadata",
+        "service-metadata",
+        "defender-metadata",
+        "registry-policy",
+        "prefetch-metadata",
+    }
+)
+_COLLECTION_STATES = frozenset(
+    {
+        "collected_successfully",
+        "unavailable",
+        "access_denied",
+        "collection_failed",
+        "unsupported",
+        "not_selected",
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +182,7 @@ def _validate_collection(value: Any) -> dict[str, Any]:
         allowed_reasons = {
             "channel_not_found",
             "channel_disabled",
+            "unavailable",
             "access_denied",
             "collection_error",
             "not_requested",
@@ -167,6 +190,79 @@ def _validate_collection(value: Any) -> dict[str, Any]:
         }
         if entry["reason"] not in allowed_reasons:
             raise BundleError(f"collection.missing[{index}].reason is unsupported")
+    if "complete" in collection and not isinstance(collection["complete"], bool):
+        raise BundleError("collection.complete must be a boolean")
+    if "selection" in collection:
+        selection = _object(collection["selection"], "collection.selection")
+        mode = selection.get("mode")
+        if not isinstance(mode, str) or mode not in {"legacy-default", "explicit"}:
+            raise BundleError("collection.selection.mode is unsupported")
+        requested = selection.get("requested_source_families")
+        if mode == "legacy-default" and requested is not None:
+            raise BundleError("legacy-default selection must not claim explicit requested families")
+        if mode == "explicit" and not isinstance(requested, list):
+            raise BundleError("explicit selection requires requested source families")
+        for key in (
+            "requested_source_families",
+            "selected_source_families",
+            "excluded_source_families",
+        ):
+            values = selection.get(key)
+            if values is None and key == "requested_source_families" and mode == "legacy-default":
+                continue
+            if not isinstance(values, list) or any(
+                not isinstance(item, str) or item not in _COLLECTION_FAMILIES for item in values
+            ):
+                raise BundleError(f"collection.selection.{key} contains an unsupported family")
+            if len(values) != len(set(values)):
+                raise BundleError(f"collection.selection.{key} contains duplicates")
+        selected_value = selection.get("selected_source_families")
+        excluded_value = selection.get("excluded_source_families")
+        if not isinstance(selected_value, list) or not isinstance(excluded_value, list):
+            raise BundleError("collection selection source families must be arrays")
+        selected = set(selected_value)
+        excluded = set(excluded_value)
+        if selected & excluded or selected | excluded != _COLLECTION_FAMILIES:
+            raise BundleError("collection selection must partition all source families")
+        if mode == "explicit":
+            if not isinstance(requested, list):
+                raise BundleError("explicit selection requires requested source families")
+            if set(requested) != selected:
+                raise BundleError("explicit requested and selected source families must match")
+        for key in ("selected_event_channels", "excluded_default_event_channels"):
+            values = selection.get(key)
+            if not isinstance(values, list) or any(not isinstance(item, str) for item in values):
+                raise BundleError(f"collection.selection.{key} must be an array of strings")
+            if len(values) != len(set(values)):
+                raise BundleError(f"collection.selection.{key} contains duplicates")
+    if "outcomes" in collection:
+        if not isinstance(collection["outcomes"], list):
+            raise BundleError("collection.outcomes must be an array")
+        for index, item in enumerate(collection["outcomes"]):
+            entry = _object(item, f"collection.outcomes[{index}]")
+            family = entry.get("source_family")
+            state = entry.get("state")
+            if not isinstance(family, str) or family not in _COLLECTION_FAMILIES:
+                raise BundleError(f"collection.outcomes[{index}].source_family is unsupported")
+            if not isinstance(state, str) or state not in _COLLECTION_STATES:
+                raise BundleError(f"collection.outcomes[{index}].state is unsupported")
+            for key in ("source_id", "channel", "reason"):
+                if key in entry and not isinstance(entry[key], str):
+                    raise BundleError(f"collection.outcomes[{index}].{key} must be a string")
+            if "reason" in entry and entry["reason"] not in {
+                "channel_not_found",
+                "channel_disabled",
+                "unavailable",
+                "access_denied",
+                "collection_error",
+                "not_requested",
+                "unsupported",
+            }:
+                raise BundleError(f"collection.outcomes[{index}].reason is unsupported")
+            if state == "not_selected" and entry.get("reason") != "not_requested":
+                raise BundleError(
+                    f"collection.outcomes[{index}] has an invalid not_selected reason"
+                )
     return collection
 
 

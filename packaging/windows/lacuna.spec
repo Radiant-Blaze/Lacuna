@@ -40,6 +40,7 @@ exe = EXE(
     strip=False,
     upx=False,
     console=True,
+    version=str(Path(SPECPATH).resolve() / "version_info.txt"),
 )
 coll = COLLECT(
     exe,

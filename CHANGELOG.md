@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0 — Release candidate
+
+- Lacuna 1.0.0 is prepared as a stable release candidate with deterministic
+  offline analysis, a Windows x64 portable distribution, and synthetic
+  compatibility evidence.
+- Windows 11 x64, Python 3.11.16, and the standard-user en-US host configuration
+  remain the evidenced support matrix. Windows 10 and non-English UI remain
+  unsupported until separately tested.
+- The portable distribution remains unsigned. SHA-256 archive and release
+  inventories provide integrity checks, not publisher identity or authenticity.
+
 ## 0.4.0.dev0 — Development
 
 - Added a portable Windows one-folder executable distribution with bundled

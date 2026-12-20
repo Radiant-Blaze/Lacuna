@@ -1,4 +1,5 @@
-from lacuna.analyze.base import AnalysisContext
+from lacuna.analyze.base import AnalysisContext, fact_count
+from lacuna.model.findings import Finding
 from lacuna.model.report import CoverageItem
 
 CAPABILITIES = (
@@ -11,17 +12,17 @@ CAPABILITIES = (
 )
 
 
-def build_coverage(ctx: AnalysisContext, findings: tuple[object, ...]) -> tuple[CoverageItem, ...]:
+def build_coverage(ctx: AnalysisContext, findings: tuple[Finding, ...]) -> tuple[CoverageItem, ...]:
     limits: dict[str, tuple[str, ...]] = {name: () for name in CAPABILITIES}
     for finding in findings:
-        for capability in getattr(finding, "affected_capabilities", ()):
+        for capability in finding.affected_capabilities:
             limits[capability] = tuple(
-                sorted(set(limits.get(capability, ())) | {getattr(finding, "instance_id", "")})
+                sorted(set(limits.get(capability, ())) | {finding.instance_id})
             )
 
     process_observed = (
-        int(ctx.facts.get("activity.executions_any") or 0) > 0
-        or int(ctx.facts.get("activity.prefetch_executions") or 0) > 0
+        fact_count(ctx.facts.get("activity.executions_any")) > 0
+        or fact_count(ctx.facts.get("activity.prefetch_executions")) > 0
     )
     process_state = (
         "observed"
@@ -29,8 +30,8 @@ def build_coverage(ctx: AnalysisContext, findings: tuple[object, ...]) -> tuple[
         else ("blind" if not process_observed else "partial")
     )
     ps_observed = (
-        int(ctx.facts.get("activity.ps_4104_winps") or 0) > 0
-        or int(ctx.facts.get("activity.ps_4104_core") or 0) > 0
+        fact_count(ctx.facts.get("activity.ps_4104_winps")) > 0
+        or fact_count(ctx.facts.get("activity.ps_4104_core")) > 0
     )
     ps_state = "observed" if ps_observed else "blind"
     security_present = ctx.facts.get("source.evtx-security.present") is True
@@ -58,7 +59,7 @@ def build_coverage(ctx: AnalysisContext, findings: tuple[object, ...]) -> tuple[
     sysmon_present = ctx.facts.get("source.evtx-sysmon.present") is True
     file_state = (
         "observed"
-        if sysmon_present and int(ctx.facts.get("activity.sysmon_other_events") or 0) > 0
+        if sysmon_present and fact_count(ctx.facts.get("activity.sysmon_other_events")) > 0
         else ("not_collected" if not sysmon_present else "blind")
     )
     data = (
@@ -93,6 +94,3 @@ def build_coverage(ctx: AnalysisContext, findings: tuple[object, ...]) -> tuple[
         )
         for name, state, sources, techniques in data
     )
-
-
-# mypy: ignore-errors

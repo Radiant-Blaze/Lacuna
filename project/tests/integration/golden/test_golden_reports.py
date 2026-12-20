@@ -4,9 +4,9 @@ from pathlib import Path
 from lacuna.cli import main
 
 _CLEAN_GOLDEN_SHA256 = {
-    "report.json": "d5c44f12846ca8c9b2e01f1dcfbd91b7424fce3ddb7d0dae72b73851d002d628",
-    "report.md": "5b9555af13eca8e534000e108aecf7ad5416022754ff2920ee3e73464b3f5aad",
-    "report.html": "0d3e868b115e7d0e80cb7131b30af78741a874495b96b69bc0f563970a14e2f8",
+    "report.json": "d31383f9ea62b86696e92bf8719095c7c9203bbf2f5fafabd53da2c0428bea60",
+    "report.md": "d49fea206b392df52b7dfd0a48e701e634ac89bdbb78399a0d30e371fcc54453",
+    "report.html": "c30fa4f42824799551a9e684663f99bad9d90bac50a586dd2c57bc7177cf2f89",
 }
 
 

@@ -118,6 +118,67 @@ def test_manifest_timestamps_and_limit_issues_fail_safely(tmp_path: Path) -> Non
     assert "source_size_limit" in {issue.code for issue in loaded.integrity_errors}
 
 
+def test_manifest_accepts_explicit_collector_selection_and_outcomes(tmp_path: Path) -> None:
+    root = tmp_path / "scoped"
+    build_valid(root)
+    manifest = read_manifest(root)
+    families = [
+        "event-logs",
+        "audit-policy",
+        "channel-state",
+        "host-metadata",
+        "service-metadata",
+        "defender-metadata",
+        "registry-policy",
+        "prefetch-metadata",
+    ]
+    manifest["collection"].update(
+        {
+            "complete": False,
+            "selection": {
+                "mode": "explicit",
+                "requested_source_families": ["event-logs"],
+                "selected_source_families": ["event-logs"],
+                "excluded_source_families": families[1:],
+                "selected_event_channels": ["Microsoft-Windows-TaskScheduler/Operational"],
+                "excluded_default_event_channels": ["Security"],
+            },
+            "outcomes": [
+                {"source_family": "event-logs", "state": "collected_successfully"},
+                {
+                    "source_family": "prefetch-metadata",
+                    "state": "not_selected",
+                    "reason": "not_requested",
+                },
+            ],
+        }
+    )
+    write_manifest(root, manifest)
+
+    loaded = load_bundle(root)
+
+    assert loaded.manifest.collection["complete"] is False
+    assert loaded.manifest.collection["selection"]["selected_source_families"] == ["event-logs"]
+
+
+def test_manifest_rejects_invalid_collector_selection_partition(tmp_path: Path) -> None:
+    root = tmp_path / "bad-selection"
+    build_valid(root)
+    manifest = read_manifest(root)
+    manifest["collection"]["selection"] = {
+        "mode": "explicit",
+        "requested_source_families": ["event-logs"],
+        "selected_source_families": ["event-logs"],
+        "excluded_source_families": [],
+        "selected_event_channels": [],
+        "excluded_default_event_channels": [],
+    }
+    write_manifest(root, manifest)
+
+    with pytest.raises(BundleError, match="partition all source families"):
+        load_bundle(root, allow_unverified=True)
+
+
 @pytest.mark.parametrize(
     ("mode", "code"),
     [

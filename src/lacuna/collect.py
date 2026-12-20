@@ -3,10 +3,32 @@
 from __future__ import annotations
 
 import importlib.resources
+import stat
 import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+
+DEFAULT_CHANNELS = (
+    "Security",
+    "System",
+    "Microsoft-Windows-Sysmon/Operational",
+    "Microsoft-Windows-PowerShell/Operational",
+    "PowerShellCore/Operational",
+    "Microsoft-Windows-Windows Defender/Operational",
+    "Microsoft-Windows-TaskScheduler/Operational",
+)
+
+SOURCE_FAMILIES = (
+    "event-logs",
+    "audit-policy",
+    "channel-state",
+    "host-metadata",
+    "service-metadata",
+    "defender-metadata",
+    "registry-policy",
+    "prefetch-metadata",
+)
 
 
 def _script_path() -> Path | None:
@@ -28,7 +50,28 @@ def _script_path() -> Path | None:
 def _format_utc(value: datetime) -> str:
     if value.tzinfo is None:
         raise ValueError("timestamp must include a timezone")
-    return value.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    utc_value = value.astimezone(UTC)
+    timespec = "microseconds" if utc_value.microsecond else "seconds"
+    return utc_value.isoformat(timespec=timespec).replace("+00:00", "Z")
+
+
+def _validate_output_directory(out_dir: Path) -> str | None:
+    try:
+        info = out_dir.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return f"error: cannot inspect output path: {exc}"
+    if stat.S_ISLNK(info.st_mode) or (getattr(info, "st_file_attributes", 0) & 0x400):
+        return "error: refusing to use an output directory that is a reparse point"
+    if not stat.S_ISDIR(info.st_mode):
+        return "error: output path exists and is not a directory"
+    try:
+        if any(out_dir.iterdir()):
+            return "error: refusing to use a non-empty output directory"
+    except OSError as exc:
+        return f"error: cannot inspect output directory: {exc}"
+    return None
 
 
 def run_collect(
@@ -37,18 +80,20 @@ def run_collect(
     start: datetime,
     end: datetime,
     channels: tuple[str, ...],
+    sources: tuple[str, ...] | None = None,
     max_events_per_channel: int,
     dry_run: bool,
 ) -> int:
     """Run the read-only PowerShell collector and return its exit code."""
+    output_error = _validate_output_directory(out_dir)
+    if output_error is not None:
+        print(output_error, file=sys.stderr)
+        return 2
     if sys.platform != "win32":
         print("collect is supported on Windows only", file=sys.stderr)
         return 2
     if any(ord(char) < 32 for char in str(out_dir)):
         print("error: output path must not contain control characters", file=sys.stderr)
-        return 2
-    if (out_dir / "manifest.json").is_file():
-        print("error: refusing to overwrite an existing manifest.json", file=sys.stderr)
         return 2
     if start.tzinfo is None or end.tzinfo is None:
         print("error: start and end timestamps must include a timezone", file=sys.stderr)
@@ -62,6 +107,17 @@ def run_collect(
     if not channels:
         print("error: at least one channel is required", file=sys.stderr)
         return 2
+    if sources is not None:
+        if not sources:
+            print("error: at least one source family is required", file=sys.stderr)
+            return 2
+        invalid_sources = sorted(set(sources) - set(SOURCE_FAMILIES))
+        if invalid_sources:
+            print(
+                f"error: unsupported source family: {', '.join(invalid_sources)}",
+                file=sys.stderr,
+            )
+            return 2
     for channel in channels:
         if not channel or len(channel) > 512:
             print("error: invalid channel name", file=sys.stderr)
@@ -100,6 +156,8 @@ def run_collect(
         "-MaxEventsPerChannel",
         str(max_events_per_channel),
     ]
+    if sources is not None:
+        command.extend(["-Sources", ",".join(sources)])
     if dry_run:
         command.append("-DryRun")
     try:

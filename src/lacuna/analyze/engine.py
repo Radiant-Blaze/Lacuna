@@ -2,7 +2,10 @@ from datetime import datetime
 
 from lacuna import __version__
 from lacuna.analyze.base import AnalysisContext, AnalysisOptions
-from lacuna.analyze.corroboration import analyze_execution_disagreement
+from lacuna.analyze.corroboration import (
+    analyze_execution_disagreement,
+    analyze_scheduled_task_correlation,
+)
 from lacuna.analyze.coverage import build_coverage
 from lacuna.analyze.direct import (
     analyze_audit,
@@ -46,7 +49,11 @@ def analyze_bundle(
     direct += analyze_clears(ctx) + analyze_audit(ctx) + analyze_service(ctx) + analyze_gaps(ctx)
     direct += analyze_event_limits(ctx)
     direct += analyze_clock(ctx) + analyze_readiness(ctx) + analyze_parse_failures(ctx)
-    direct += analyze_execution_disagreement(ctx) + build_collection_findings(ctx)
+    direct += (
+        analyze_execution_disagreement(ctx)
+        + analyze_scheduled_task_correlation(ctx)
+        + build_collection_findings(ctx)
+    )
 
     catalog = load_catalog(options.catalog_path)
     evaluations = evaluate_expectations(ctx, catalog)

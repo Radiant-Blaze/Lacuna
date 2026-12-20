@@ -1,9 +1,11 @@
 from datetime import timedelta
 from statistics import median
 
-from lacuna.analyze.base import AnalysisContext
+from lacuna.analyze.base import AnalysisContext, fact_count
 from lacuna.analyze.evidence import event_evidence as _event_ref
+from lacuna.analyze.facts import is_eventlog_service_stopped
 from lacuna.analyze.partial import source_event_limited
+from lacuna.model.events import EvidenceEvent
 from lacuna.model.findings import (
     Confidence,
     EvidenceRef,
@@ -113,7 +115,7 @@ def analyze_audit(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
                 (),
                 ("evtx-security", "auditpol"),
                 ("process_execution", "logon_activity"),
-                TrustEffect.DEGRADED,
+                TrustEffect.SUPPRESSED,
                 f"audit:{guid or subcategory}",
             )
         )
@@ -122,7 +124,7 @@ def analyze_audit(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
     if (
         audit == "disabled"
         and sysmon_state != "running"
-        and int(ctx.facts.get("activity.prefetch_executions") or 0) > 0
+        and fact_count(ctx.facts.get("activity.prefetch_executions")) > 0
     ):
         evidence_ref = (
             EvidenceRef(
@@ -164,65 +166,68 @@ def analyze_audit(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
     return tuple(drafts)
 
 
+def _eventlog_interruption(
+    event: EvidenceEvent, label: str, recommendations: tuple[str, ...]
+) -> FindingDraft:
+    timestamp = event.timestamp_utc
+    return FindingDraft(
+        "LAC-EV-003",
+        "Event Log service was interrupted",
+        FindingCategory.INTEGRITY,
+        Severity.MEDIUM,
+        Confidence.MEDIUM,
+        f"The Windows Event Log service stopped at {timestamp.isoformat()}.",
+        "Events are not written while the service is stopped.",
+        (_event_ref(event, label),),
+        {"service": "EventLog", "time": timestamp.isoformat()},
+        ("Normal shutdown or restart.", "Windows Update or planned maintenance."),
+        recommendations,
+        ("T1562.002",),
+        (),
+        ("evtx-security", "evtx-system"),
+        ("log_integrity",),
+        TrustEffect.SUPPRESSED,
+        f"eventlog:stopped:{timestamp.isoformat()}",
+    )
+
+
 def analyze_service(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
-    drafts = []
-    for event in ctx.index.by_code(1100):
-        drafts.append(
-            FindingDraft(
-                "LAC-EV-003",
-                "Event Log service was interrupted",
-                FindingCategory.INTEGRITY,
-                Severity.MEDIUM,
-                Confidence.MEDIUM,
-                f"The Windows Event Log service stopped at {event.timestamp_utc.isoformat()}.",
-                "Events are not written while the service is stopped.",
-                (_event_ref(event, "1100 service shutdown"),),
-                {"service": "EventLog", "time": event.timestamp_utc.isoformat()},
-                ("Normal shutdown or restart.", "Windows Update or planned maintenance."),
-                (
-                    "Collect System and Security around the interruption.",
-                    "Check uptime and maintenance records.",
-                ),
-                ("T1562.002",),
-                (),
-                ("evtx-security", "evtx-system"),
-                ("log_integrity",),
-                TrustEffect.DEGRADED,
-                f"eventlog:stopped:{event.timestamp_utc.isoformat()}",
-            )
+    drafts = [
+        _eventlog_interruption(
+            event,
+            "1100 service shutdown",
+            (
+                "Collect System and Security around the interruption.",
+                "Check uptime and maintenance records.",
+            ),
         )
-    for code in (6006,):
-        for event in ctx.index.by_code(code):
-            drafts.append(
-                FindingDraft(
-                    "LAC-EV-003",
-                    "Event Log service was interrupted",
-                    FindingCategory.INTEGRITY,
-                    Severity.MEDIUM,
-                    Confidence.MEDIUM,
-                    f"The Windows Event Log service stopped at {event.timestamp_utc.isoformat()}.",
-                    "Events are not written while the service is stopped.",
-                    (_event_ref(event, "6006 service stopped"),),
-                    {"service": "EventLog", "time": event.timestamp_utc.isoformat()},
-                    ("Normal shutdown or restart.", "Windows Update or planned maintenance."),
-                    (
-                        "Check boot events and maintenance records.",
-                        "Collect another continuity source.",
-                    ),
-                    ("T1562.002",),
-                    (),
-                    ("evtx-system",),
-                    ("log_integrity",),
-                    TrustEffect.DEGRADED,
-                    f"eventlog:stopped:{event.timestamp_utc.isoformat()}",
-                )
-            )
+        for event in ctx.index.by_code(1100)
+    ]
+    drafts.extend(
+        _eventlog_interruption(
+            event,
+            "6006 service stopped",
+            ("Check boot events and maintenance records.", "Collect another continuity source."),
+        )
+        for event in ctx.index.by_code(6006)
+    )
+    drafts.extend(
+        _eventlog_interruption(
+            event,
+            "7036 Event Log service stopped",
+            ("Check boot events and maintenance records.", "Collect another continuity source."),
+        )
+        for event in ctx.index.by_code(7036)
+        if is_eventlog_service_stopped(event)
+    )
     return tuple(drafts)
 
 
 def analyze_gaps(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
-    if ctx.window.start_utc is None:
+    if ctx.window.start_utc is None or ctx.window.end_utc is None:
         return ()
+    window_start = ctx.window.start_utc
+    window_end = ctx.window.end_utc
     drafts = []
     witness_sources = (
         "evtx-security",
@@ -238,7 +243,7 @@ def analyze_gaps(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
         events = tuple(
             event
             for event in ctx.index.by_source(source_id)
-            if ctx.window.start_utc <= event.timestamp_utc <= ctx.window.end_utc
+            if window_start <= event.timestamp_utc <= window_end
         )
         events = (
             tuple(
@@ -455,8 +460,8 @@ def analyze_readiness(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
                     "A small channel may rotate more quickly.",
                     evidence,
                     {"channel": channel, "maximum_size_bytes": str(size)},
-                    ("Resource constraints or deliberate policy."),
-                    ("Review retention and increase size if authorized."),
+                    ("Resource constraints or deliberate policy.",),
+                    ("Review retention and increase size if authorized.",),
                     ("T1562.001",),
                     (),
                     (),
@@ -540,6 +545,7 @@ def analyze_event_limits(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
         ]
         message = "; ".join(sorted({warning.message for warning in warnings}))
         channel = (source.ref.channel or "").casefold()
+        capabilities: tuple[str, ...]
         if channel == "security":
             capabilities = ("log_integrity", "logon_activity", "process_execution")
         elif channel == "system":
@@ -594,6 +600,3 @@ def analyze_event_limits(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
             )
         )
     return tuple(drafts)
-
-
-# mypy: ignore-errors

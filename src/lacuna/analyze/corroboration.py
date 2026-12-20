@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from lacuna.analyze.base import AnalysisContext
 from lacuna.analyze.partial import source_event_limited
+from lacuna.model.events import EvidenceEvent
 from lacuna.model.findings import (
     Confidence,
     EvidenceRef,
@@ -12,13 +13,13 @@ from lacuna.model.findings import (
 )
 
 
-def _basename(event: object) -> str:
+def _basename(event: EvidenceEvent) -> str:
     fields = {key.casefold(): value for key, value in event.fields.items()}
     image = fields.get("image") or fields.get("newprocessname") or fields.get("processname") or ""
     return image.strip('"').replace("\\", "/").rsplit("/", 1)[-1].casefold()
 
 
-def _user(event: object) -> str:
+def _user(event: EvidenceEvent) -> str:
     fields = {key.casefold(): value for key, value in event.fields.items()}
     return (
         fields.get("targetusername") or fields.get("subjectusername") or fields.get("user") or ""
@@ -107,4 +108,116 @@ def analyze_execution_disagreement(ctx: AnalysisContext) -> tuple[FindingDraft, 
     )
 
 
-# mypy: ignore-errors
+def _action_basename(event: EvidenceEvent) -> str:
+    fields = {key.casefold(): value for key, value in event.fields.items()}
+    action = fields.get("actionname") or fields.get("taskaction") or ""
+    return action.strip('"').replace("\\", "/").rsplit("/", 1)[-1].casefold()
+
+
+def _dedupe_task_events(events: tuple[EvidenceEvent, ...]) -> tuple[EvidenceEvent, ...]:
+    unique: dict[tuple[object, ...], EvidenceEvent] = {}
+    for event in sorted(events, key=lambda item: (item.timestamp_utc, item.record_uid)):
+        key = (event.timestamp_utc, _action_basename(event))
+        unique.setdefault(key, event)
+    return tuple(unique.values())
+
+
+def analyze_scheduled_task_correlation(ctx: AnalysisContext) -> tuple[FindingDraft, ...]:
+    task_source = ctx.ingested.sources.get("evtx-task-scheduler")
+    if (
+        task_source is None
+        or source_event_limited(task_source)
+        or task_source.stats.parse_errors > 0
+    ):
+        return ()
+    tasks = _dedupe_task_events(
+        tuple(
+            event for event in ctx.index.by_source("evtx-task-scheduler") if event.event_code == 200
+        )
+    )
+    if not tasks:
+        return ()
+
+    process_events: list[EvidenceEvent] = []
+    for source_id in ("evtx-sysmon", "evtx-security"):
+        source = ctx.ingested.sources.get(source_id)
+        if source is None:
+            continue
+        if source_event_limited(source) or source.stats.parse_errors > 0:
+            return ()
+        process_events.extend(
+            event
+            for event in ctx.index.by_source(source_id)
+            if (source_id == "evtx-sysmon" and event.event_code == 1)
+            or (source_id == "evtx-security" and event.event_code == 4688)
+        )
+    if len(process_events) == 0:
+        return ()
+    processes = tuple(process_events)
+    tolerance = timedelta(seconds=ctx.options.corroboration_tolerance_seconds)
+    matched = 0
+    unmatched = []
+    for task in tasks:
+        action = _action_basename(task)
+        if not action:
+            continue
+        if any(
+            abs(task.timestamp_utc - process.timestamp_utc) <= tolerance
+            and action == _basename(process)
+            for process in processes
+        ):
+            matched += 1
+        else:
+            unmatched.append(task)
+    if len(unmatched) < ctx.options.min_unmatched_executions:
+        return ()
+
+    evidence = tuple(
+        EvidenceRef(
+            "event",
+            event.source_id,
+            event.record_uid or event.raw_ref,
+            event.timestamp_utc,
+            f"Task Scheduler {event.event_code} action start",
+            None,
+        )
+        for event in unmatched[:5]
+    )
+    return (
+        FindingDraft(
+            "LAC-EV-010",
+            "Scheduled-task execution evidence disagrees across sources",
+            FindingCategory.CORROBORATION,
+            Severity.MEDIUM,
+            Confidence.MEDIUM,
+            (
+                f"{len(unmatched)} Task Scheduler action-start events have no matching "
+                "process-creation event within "
+                f"+/-{ctx.options.corroboration_tolerance_seconds} seconds."
+            ),
+            "Task Scheduler and process evidence do not broadly agree for the window.",
+            evidence,
+            {
+                "matched": str(matched),
+                "unmatched": str(len(unmatched)),
+                "tolerance_seconds": str(ctx.options.corroboration_tolerance_seconds),
+            },
+            (
+                "Clock skew.",
+                "Task action or executable-name normalization differs.",
+                "Process sources are missing, filtered, or only sample selected activity.",
+                "The Task Scheduler record may describe an action that did not launch.",
+            ),
+            (
+                "Compare task names and executable paths.",
+                "Check source clocks and collection windows.",
+                "Collect process-creation telemetry for the same interval.",
+            ),
+            (),
+            (),
+            ("evtx-task-scheduler", "evtx-sysmon", "evtx-security"),
+            ("process_execution", "scheduled_task"),
+            TrustEffect.DEGRADED,
+            "execution-mismatch:task-scheduler-process",
+        ),
+    )

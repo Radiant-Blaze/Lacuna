@@ -62,6 +62,19 @@ def test_registry_policies_and_event_channel_settings_are_normalized(
     assert result.warnings == []
 
 
+def test_registry_utf16_export_is_decoded_with_its_bom(tmp_path: Path) -> None:
+    content = (
+        "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell"
+        "\\ScriptBlockLogging]\r\n"
+        '"EnableScriptBlockLogging"=dword:00000001\r\n'
+    ).encode("utf-16")
+
+    result = _parse_registry(tmp_path, content)
+
+    assert result.facts["config.powershell.winps_script_block_logging"] is True
+    assert result.warnings == []
+
+
 def test_registry_invalid_values_and_oversized_lines_warn_without_facts(
     tmp_path: Path,
 ) -> None:
