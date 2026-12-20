@@ -7177,7 +7177,7 @@ Reports may contain hostnames, usernames, SIDs, paths, and short evidence excerp
 
 The Windows x64 one-folder application bundles Python and its runtime dependencies. Installation, PATH setup, CLI examples, integrity checks, build instructions, and limitations are maintained in the [standalone Windows user guide](./user/windows-portable.md).
 
-The package is unsigned. Its checksums provide integrity checking only when the expected checksum is trusted; they do not establish publisher identity. Windows 11 x64 is the validated distribution target. Windows 10 and non-English Windows UI compatibility remain unverified.
+The package is unsigned. Its checksums provide integrity checking only when the expected checksum is trusted; they do not establish publisher identity. Windows 11 x64 is the validated distribution target. Windows 10 and non-English Windows UI compatibility remain unverified. See the [release security policy proposal](user/release-security.md) for the unsigned status and proposed signing workflow; it awaits maintainer approval.
 ### V09 compatibility matrix
 
 The following cells are evidence-backed; all other environment combinations
