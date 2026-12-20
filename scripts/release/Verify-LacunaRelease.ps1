@@ -115,12 +115,68 @@ try {
         [System.Text.Encoding]::UTF8
     ) | ConvertFrom-Json
     if (
-        $manifest.schema -ne 'lacuna.release/1' -or
+        $manifest.schema -notin @('lacuna.release/1', 'lacuna.release/2') -or
         $manifest.product -ne 'Lacuna' -or
         $manifest.version -ne '1.0.0' -or
         $manifest.target -ne 'windows-x64'
     ) {
         throw "Unsupported release manifest."
+    }
+    if ($manifest.schema -eq 'lacuna.release/2') {
+        $environment = $manifest.build_environment
+        if (
+            $environment.source_revision -notmatch '^[0-9a-fA-F]{40,64}$' -or
+            -not ($environment.source_tree_dirty -is [bool]) -or
+            [string]::IsNullOrWhiteSpace([string]$environment.build_command) -or
+            $environment.build_command.Length -gt 1024
+        ) {
+            throw "Invalid release provenance metadata."
+        }
+        $sourceChanges = @($environment.source_changes)
+        if ([bool]$environment.source_tree_dirty -ne ($sourceChanges.Count -gt 0)) {
+            throw "Source dirty flag does not match the source change inventory."
+        }
+        $seenSourceChanges = New-Object 'System.Collections.Generic.HashSet[string]' `
+            ([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($change in $sourceChanges) {
+            $relative = [string]$change.path
+            Assert-ReleaseRelativePath $relative
+            if (-not $seenSourceChanges.Add($relative)) {
+                throw "Duplicate path in source change inventory."
+            }
+            if (
+                $change.state -notin @('file', 'symlink', 'deleted') -or
+                ($change.state -eq 'deleted' -and $null -ne $change.sha256) -or
+                ($change.state -ne 'deleted' -and $change.sha256 -notmatch '^[0-9a-f]{64}$')
+            ) {
+                throw "Invalid source change record."
+            }
+        }
+        $buildTimestamp = [DateTimeOffset]::MinValue
+        if (
+            -not [DateTimeOffset]::TryParse(
+                [string]$environment.build_timestamp_utc,
+                [ref]$buildTimestamp
+            ) -or
+            -not $environment.dependency_inventory -or
+            -not $environment.build_inputs -or
+            -not $environment.embedded_resources
+        ) {
+            throw "Invalid release build inventory metadata."
+        }
+        foreach ($record in @($environment.build_inputs)) {
+            Assert-ReleaseRelativePath ([string]$record.path)
+            if ($record.sha256 -notmatch '^[0-9a-f]{64}$') {
+                throw "Invalid build input checksum."
+            }
+        }
+        foreach ($resource in @($environment.embedded_resources)) {
+            Assert-ReleaseRelativePath ([string]$resource.source)
+            Assert-ReleaseRelativePath ([string]$resource.destination)
+            if ($resource.sha256 -notmatch '^[0-9a-f]{64}$') {
+                throw "Invalid embedded resource checksum."
+            }
+        }
     }
 
     $expected = New-Object 'System.Collections.Generic.Dictionary[string,string]' `

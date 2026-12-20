@@ -10,6 +10,8 @@ from windows_release import (
     CHECKSUMS_NAME,
     MANIFEST_NAME,
     ReleaseError,
+    _git_metadata,
+    _parse_manifest,
     create_archive,
     create_release_manifest,
     verify_release,
@@ -26,8 +28,60 @@ def make_release(root: Path) -> Path:
     (release / "Lacuna.exe").write_bytes(b"synthetic executable bytes")
     (release / "README.md").write_text("Synthetic release.\n", encoding="utf-8")
     (release / "Verify-LacunaRelease.ps1").write_bytes(VERIFY_SCRIPT.read_bytes())
-    create_release_manifest(release, "6.22.3")
+    create_release_manifest(release, "6.22.3", "pytest synthetic build")
     return release
+
+
+def test_git_metadata_records_clean_source_and_dirty_file_hashes(tmp_path: Path) -> None:
+    repository = tmp_path / "repository"
+    repository.mkdir()
+
+    def git(*arguments: str) -> str:
+        result = subprocess.run(
+            ["git", *arguments],
+            cwd=repository,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return result.stdout.strip()
+
+    git("init", "--quiet")
+    git("config", "user.name", "Lacuna Tests")
+    git("config", "user.email", "tests@example.invalid")
+    (repository / "tracked.txt").write_text("baseline\n", encoding="utf-8")
+    (repository / "removed.txt").write_text("baseline\n", encoding="utf-8")
+    git("add", "tracked.txt", "removed.txt")
+    git("commit", "--quiet", "-m", "baseline")
+
+    revision, dirty, changes, timestamp = _git_metadata(repository)
+    assert revision == git("rev-parse", "HEAD")
+    assert dirty is False
+    assert changes == []
+    assert timestamp.endswith("Z")
+
+    (repository / "tracked.txt").write_text("modified\n", encoding="utf-8")
+    (repository / "removed.txt").unlink()
+    (repository / "untracked.txt").write_text("new\n", encoding="utf-8")
+    revision, dirty, changes, _timestamp = _git_metadata(repository)
+    records = {record["path"]: record for record in changes}
+    assert revision == git("rev-parse", "HEAD")
+    assert dirty is True
+    assert records["tracked.txt"]["state"] == "file"
+    assert (
+        records["tracked.txt"]["sha256"]
+        == hashlib.sha256((repository / "tracked.txt").read_bytes()).hexdigest()
+    )
+    assert records["removed.txt"] == {
+        "path": "removed.txt",
+        "state": "deleted",
+        "sha256": None,
+    }
+    assert records["untracked.txt"]["state"] == "file"
+    assert (
+        records["untracked.txt"]["sha256"]
+        == hashlib.sha256((repository / "untracked.txt").read_bytes()).hexdigest()
+    )
 
 
 def test_release_manifest_detects_tampering_and_unexpected_files(tmp_path: Path) -> None:
@@ -35,6 +89,15 @@ def test_release_manifest_detects_tampering_and_unexpected_files(tmp_path: Path)
     manifest = verify_release(release)
     assert manifest["version"] == "1.0.0"
     assert len(manifest["files"]) == 3
+    assert manifest["schema"] == "lacuna.release/2"
+    environment = manifest["build_environment"]
+    assert environment["build_command"] == "pytest synthetic build"
+    assert len(environment["source_revision"]) == 40
+    assert isinstance(environment["source_tree_dirty"], bool)
+    assert bool(environment["source_changes"]) is environment["source_tree_dirty"]
+    assert environment["dependency_inventory"]
+    assert environment["build_inputs"]
+    assert len(environment["embedded_resources"]) == 3
 
     (release / "Lacuna.exe").write_bytes(b"changed")
     with pytest.raises(ReleaseError, match="integrity mismatch"):
@@ -44,6 +107,24 @@ def test_release_manifest_detects_tampering_and_unexpected_files(tmp_path: Path)
     (release / "unexpected.txt").write_text("unexpected\n", encoding="utf-8")
     with pytest.raises(ReleaseError, match="inventory mismatch"):
         verify_release(release)
+
+
+def test_release_manifest_rejects_dirty_flag_without_change_inventory(tmp_path: Path) -> None:
+    release = make_release(tmp_path)
+    manifest_path = release / MANIFEST_NAME
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["build_environment"]["source_tree_dirty"] = not bool(
+        manifest["build_environment"]["source_changes"]
+    )
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ReleaseError, match="dirty flag does not match"):
+        _parse_manifest(release)
+
+
+def test_python_verifier_accepts_committed_legacy_release() -> None:
+    manifest = verify_release(ROOT / "release" / "Lacuna")
+    assert manifest["schema"] == "lacuna.release/1"
+    assert manifest["build_environment"]["source_tree_dirty"] is True
 
 
 def test_release_manifest_rejects_traversal_even_with_matching_checksum(tmp_path: Path) -> None:

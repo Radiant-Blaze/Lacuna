@@ -29,6 +29,25 @@ $distPrefix = $distRoot + [System.IO.Path]::DirectorySeparatorChar
 if (-not $output.StartsWith($distPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw 'OutputRoot must be a new directory below the repository dist directory.'
 }
+$git = Get-Command git -ErrorAction SilentlyContinue
+if (-not $git) {
+    throw 'Git is required to record release source provenance.'
+}
+$sourceRevision = & $git.Source -C $repoRoot rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0 -or $sourceRevision.Trim() -notmatch '^[0-9a-fA-F]{40,64}$') {
+    throw 'A valid Git commit is required to build a Windows release.'
+}
+$sourceStatus = & $git.Source -C $repoRoot status --porcelain=v1 --untracked-files=all
+if ($LASTEXITCODE -ne 0) {
+    throw 'Could not inspect the source worktree before release build.'
+}
+if ($sourceStatus) {
+    throw 'Official Windows release builds require a clean Git worktree.'
+}
+$sourceEpoch = & $git.Source -C $repoRoot show -s --format=%ct HEAD
+if ($LASTEXITCODE -ne 0 -or $sourceEpoch.Trim() -notmatch '^\d+$') {
+    throw 'Could not obtain the source commit timestamp for a reproducible build.'
+}
 if (-not (Test-Path -LiteralPath $distRoot)) {
     New-Item -ItemType Directory -Path $distRoot | Out-Null
 }
@@ -77,11 +96,18 @@ $oldEnvironment = @{
     UV_PROJECT_ENVIRONMENT = $env:UV_PROJECT_ENVIRONMENT
     UV_OFFLINE = $env:UV_OFFLINE
     PYINSTALLER_CONFIG_DIR = $env:PYINSTALLER_CONFIG_DIR
+    SOURCE_DATE_EPOCH = $env:SOURCE_DATE_EPOCH
+    PYTHONHASHSEED = $env:PYTHONHASHSEED
+    LACUNA_BUILD_COMMAND = $env:LACUNA_BUILD_COMMAND
 }
 
 try {
     $env:UV_PROJECT_ENVIRONMENT = Join-Path $temporaryRoot 'venv'
     $env:PYINSTALLER_CONFIG_DIR = Join-Path $temporaryRoot 'pyinstaller-config'
+    $env:SOURCE_DATE_EPOCH = $sourceEpoch.Trim()
+    $env:PYTHONHASHSEED = '0'
+    $offlineOption = if ($Offline) { ' -Offline' } else { '' }
+    $env:LACUNA_BUILD_COMMAND = "scripts/release/build_windows.ps1$offlineOption -OutputRoot <dist> -ReleaseRoot <release-staging>"
     if ($Offline) { $env:UV_OFFLINE = '1' } else { Remove-Item Env:UV_OFFLINE -ErrorAction SilentlyContinue }
 
     Push-Location $repoRoot
@@ -129,7 +155,8 @@ try {
             throw "Could not read the pinned PyInstaller version (exit code $LASTEXITCODE)."
         }
         & uv run --no-sync python scripts\release\windows_release.py create `
-            --release-dir $appDirectory --pyinstaller-version $pyinstallerVersion.Trim()
+            --release-dir $appDirectory --pyinstaller-version $pyinstallerVersion.Trim() `
+            --build-command $env:LACUNA_BUILD_COMMAND
         if ($LASTEXITCODE -ne 0) {
             throw "Release manifest creation failed with exit code $LASTEXITCODE."
         }

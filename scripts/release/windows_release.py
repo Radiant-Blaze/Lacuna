@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import os
 import platform
@@ -12,12 +13,14 @@ import subprocess
 import sys
 import tomllib
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, cast
 
 MANIFEST_NAME = "release-manifest.json"
 CHECKSUMS_NAME = "SHA256SUMS.txt"
-MANIFEST_SCHEMA = "lacuna.release/1"
+MANIFEST_SCHEMA = "lacuna.release/2"
+LEGACY_MANIFEST_SCHEMA = "lacuna.release/1"
 MAX_METADATA_BYTES = 4 * 1024 * 1024
 MAX_RELEASE_BYTES = 2 * 1024**3
 MAX_RELEASE_FILES = 100_000
@@ -148,34 +151,129 @@ def _project_info() -> tuple[Path, str]:
     return project_root, version
 
 
-def _git_metadata(project_root: Path) -> tuple[str, bool]:
+def _git_text(project_root: Path, *args: str) -> str:
+    result = subprocess.run(
+        ["git", *args],
+        cwd=project_root,
+        check=True,
+        capture_output=True,
+    )
+    return os.fsdecode(result.stdout).rstrip("\r\n")
+
+
+def _dirty_source_files(project_root: Path) -> list[dict[str, str | None]]:
+    tracked = _git_text(
+        project_root,
+        "diff",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        "HEAD",
+        "--",
+    )
+    untracked = _git_text(
+        project_root,
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "-z",
+    )
+    paths = {item for item in (*tracked.split("\0"), *untracked.split("\0")) if item}
+    records: list[dict[str, str | None]] = []
+    for relative in sorted(paths, key=str.casefold):
+        normalized = _validate_relative_path(relative.replace(os.sep, "/"))
+        path = project_root.joinpath(*PurePosixPath(normalized).parts)
+        try:
+            status = path.lstat()
+        except FileNotFoundError:
+            records.append({"path": normalized, "state": "deleted", "sha256": None})
+            continue
+        if stat.S_ISLNK(status.st_mode):
+            target = os.fsencode(os.readlink(path))
+            digest = hashlib.sha256(b"symlink\0" + target).hexdigest()
+            state = "symlink"
+        elif stat.S_ISREG(status.st_mode):
+            digest, _ = _hash_file(path)
+            state = "file"
+        else:
+            raise ReleaseError(f"unsupported dirty source entry: {normalized}")
+        records.append({"path": normalized, "state": state, "sha256": digest})
+    return records
+
+
+def _git_metadata(project_root: Path) -> tuple[str, bool, list[dict[str, str | None]], str]:
     try:
-        revision = subprocess.run(
-            ["git", "rev-parse", "--short=12", "HEAD"],
-            cwd=project_root,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-        dirty = bool(
-            subprocess.run(
-                ["git", "status", "--porcelain", "--untracked-files=all"],
-                cwd=project_root,
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout
+        revision = _git_text(project_root, "rev-parse", "--verify", "HEAD^{commit}")
+        if not re.fullmatch(r"[0-9a-fA-F]{40,64}", revision):
+            raise ReleaseError("Git returned an invalid source commit")
+        commit_epoch = int(_git_text(project_root, "show", "-s", "--format=%ct", "HEAD"))
+        source_changes = _dirty_source_files(project_root)
+        timestamp_epoch = int(os.environ.get("SOURCE_DATE_EPOCH", commit_epoch))
+        build_timestamp = (
+            datetime.fromtimestamp(timestamp_epoch, UTC).isoformat().replace("+00:00", "Z")
         )
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown", True
-    return revision, dirty
+    except (OSError, ValueError, subprocess.CalledProcessError, OverflowError):
+        return "unknown", True, [], "unknown"
+    return revision, bool(source_changes), source_changes, build_timestamp
 
 
-def _build_environment(project_root: Path, pyinstaller_version: str) -> dict[str, object]:
+def _build_inputs(project_root: Path) -> list[dict[str, str]]:
+    tracked_inputs = _git_text(
+        project_root,
+        "ls-files",
+        "-z",
+        "--",
+        "Lacuna",
+        "src/lacuna",
+        "collector",
+        "packaging/windows",
+    )
+    paths = {
+        *tracked_inputs.split("\0"),
+        "project/docs/user/windows-portable.md",
+        "pyproject.toml",
+        "scripts/release/Verify-LacunaRelease.ps1",
+        "scripts/release/build_windows.ps1",
+        "scripts/release/windows_release.py",
+        "uv.lock",
+    }
+    paths.discard("")
+    result = []
+    for relative in sorted(paths, key=str.casefold):
+        digest, _ = _hash_file(project_root / relative)
+        result.append({"path": relative, "sha256": digest})
+    return result
+
+
+def _dependency_inventory() -> list[dict[str, str]]:
+    inventory = []
+    for distribution in importlib.metadata.distributions():
+        try:
+            name = distribution.metadata["Name"]
+        except KeyError:
+            continue
+        if name and distribution.version:
+            inventory.append({"name": name, "version": distribution.version})
+    return sorted(inventory, key=lambda item: (item["name"].casefold(), item["version"]))
+
+
+def _build_environment(
+    project_root: Path, pyinstaller_version: str, build_command: str
+) -> dict[str, object]:
     if not _VERSION.fullmatch(pyinstaller_version):
         raise ReleaseError("invalid PyInstaller version")
+    if not build_command or len(build_command) > 1024:
+        raise ReleaseError("invalid build command metadata")
     lock_hash, _ = _hash_file(project_root / "uv.lock")
-    revision, dirty = _git_metadata(project_root)
+    revision, dirty, changes, build_timestamp = _git_metadata(project_root)
+    embedded_resources = []
+    for source, destination in (
+        ("collector/LacunaCollect.ps1", "lacuna/collector/LacunaCollect.ps1"),
+        ("src/lacuna/catalog/expectations.yaml", "lacuna/catalog/expectations.yaml"),
+        ("src/lacuna/report/templates/report.html.j2", "lacuna/report/templates/report.html.j2"),
+    ):
+        digest, _ = _hash_file(project_root / source)
+        embedded_resources.append({"source": source, "destination": destination, "sha256": digest})
     return {
         "python_version": platform.python_version(),
         "pyinstaller_version": pyinstaller_version,
@@ -185,6 +283,12 @@ def _build_environment(project_root: Path, pyinstaller_version: str) -> dict[str
         "uv_lock_sha256": lock_hash,
         "source_revision": revision,
         "source_tree_dirty": dirty,
+        "source_changes": changes,
+        "build_timestamp_utc": build_timestamp,
+        "build_command": build_command,
+        "dependency_inventory": _dependency_inventory(),
+        "build_inputs": _build_inputs(project_root),
+        "embedded_resources": embedded_resources,
     }
 
 
@@ -198,7 +302,9 @@ def _write_new(path: Path, content: bytes) -> None:
         raise ReleaseError(f"cannot write {path.name}: {exc}") from exc
 
 
-def create_release_manifest(release_dir: Path, pyinstaller_version: str) -> dict[str, Any]:
+def create_release_manifest(
+    release_dir: Path, pyinstaller_version: str, build_command: str | None = None
+) -> dict[str, Any]:
     root = _release_root(release_dir)
     paths = _scan_files(root)
     if MANIFEST_NAME in paths or CHECKSUMS_NAME in paths:
@@ -216,7 +322,11 @@ def create_release_manifest(release_dir: Path, pyinstaller_version: str) -> dict
         "product": "Lacuna",
         "version": version,
         "target": "windows-x64",
-        "build_environment": _build_environment(project_root, pyinstaller_version),
+        "build_environment": _build_environment(
+            project_root,
+            pyinstaller_version,
+            build_command or "python scripts/release/windows_release.py create",
+        ),
         "files": file_entries,
     }
     manifest_bytes = (
@@ -262,14 +372,14 @@ def _parse_manifest(root: Path) -> dict[str, Any]:
     }:
         raise ReleaseError("invalid release manifest fields")
     if (
-        document["schema"] != MANIFEST_SCHEMA
+        document["schema"] not in (LEGACY_MANIFEST_SCHEMA, MANIFEST_SCHEMA)
         or document["product"] != "Lacuna"
         or document["version"] != "1.0.0"
         or document["target"] != "windows-x64"
     ):
         raise ReleaseError("unsupported release manifest identity")
     environment = document["build_environment"]
-    if not isinstance(environment, dict) or set(environment) != {
+    legacy_environment_fields = {
         "python_version",
         "pyinstaller_version",
         "operating_system",
@@ -278,7 +388,20 @@ def _parse_manifest(root: Path) -> dict[str, Any]:
         "uv_lock_sha256",
         "source_revision",
         "source_tree_dirty",
-    }:
+    }
+    current_environment_fields = legacy_environment_fields | {
+        "source_changes",
+        "build_timestamp_utc",
+        "build_command",
+        "dependency_inventory",
+        "build_inputs",
+        "embedded_resources",
+    }
+    if not isinstance(environment, dict) or set(environment) != (
+        legacy_environment_fields
+        if document["schema"] == LEGACY_MANIFEST_SCHEMA
+        else current_environment_fields
+    ):
         raise ReleaseError("invalid build environment metadata")
     for key in (
         "python_version",
@@ -286,7 +409,6 @@ def _parse_manifest(root: Path) -> dict[str, Any]:
         "operating_system",
         "os_version",
         "architecture",
-        "source_revision",
     ):
         if not isinstance(environment[key], str) or not environment[key]:
             raise ReleaseError(f"invalid build environment value: {key}")
@@ -298,6 +420,85 @@ def _parse_manifest(root: Path) -> dict[str, Any]:
         raise ReleaseError("release manifest must list files")
     if len(document["files"]) > MAX_RELEASE_FILES:
         raise ReleaseError("release manifest lists too many files")
+    if document["schema"] == MANIFEST_SCHEMA:
+        revision = environment["source_revision"]
+        if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-fA-F]{40,64}", revision):
+            raise ReleaseError("invalid source commit in build environment metadata")
+        source_changes = environment["source_changes"]
+        if not isinstance(source_changes, list):
+            raise ReleaseError("invalid source change inventory")
+        if bool(source_changes) != environment["source_tree_dirty"]:
+            raise ReleaseError("source dirty flag does not match source change inventory")
+        seen_changes: set[str] = set()
+        for change in source_changes:
+            if not isinstance(change, dict) or set(change) != {"path", "state", "sha256"}:
+                raise ReleaseError("invalid source change record")
+            path = _validate_relative_path(change["path"])
+            if path.casefold() in seen_changes:
+                raise ReleaseError("duplicate path in source change inventory")
+            seen_changes.add(path.casefold())
+            state = change["state"]
+            digest = change["sha256"]
+            if (
+                state not in {"file", "symlink", "deleted"}
+                or (state == "deleted" and digest is not None)
+                or (
+                    state != "deleted"
+                    and (not isinstance(digest, str) or not _SHA256.fullmatch(digest))
+                )
+            ):
+                raise ReleaseError("invalid source change record")
+        if not isinstance(environment["build_timestamp_utc"], str):
+            raise ReleaseError("invalid build timestamp")
+        try:
+            parsed_timestamp = datetime.fromisoformat(
+                environment["build_timestamp_utc"].replace("Z", "+00:00")
+            )
+        except ValueError as exc:
+            raise ReleaseError("invalid build timestamp") from exc
+        if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
+            raise ReleaseError("build timestamp must include a timezone")
+        if not isinstance(environment["build_command"], str) or not environment["build_command"]:
+            raise ReleaseError("invalid build command")
+        dependencies = environment["dependency_inventory"]
+        if not isinstance(dependencies, list):
+            raise ReleaseError("invalid dependency inventory")
+        for dependency in dependencies:
+            if (
+                not isinstance(dependency, dict)
+                or set(dependency) != {"name", "version"}
+                or not isinstance(dependency["name"], str)
+                or not dependency["name"]
+                or not isinstance(dependency["version"], str)
+                or not dependency["version"]
+            ):
+                raise ReleaseError("invalid dependency inventory record")
+        inputs = environment["build_inputs"]
+        if not isinstance(inputs, list) or not inputs:
+            raise ReleaseError("invalid build input inventory")
+        for input_record in inputs:
+            if (
+                not isinstance(input_record, dict)
+                or set(input_record) != {"path", "sha256"}
+                or not isinstance(input_record["path"], str)
+                or not _SHA256.fullmatch(str(input_record["sha256"]))
+            ):
+                raise ReleaseError("invalid build input record")
+            _validate_relative_path(input_record["path"])
+        resources = environment["embedded_resources"]
+        if not isinstance(resources, list):
+            raise ReleaseError("invalid embedded resource inventory")
+        for resource in resources:
+            if (
+                not isinstance(resource, dict)
+                or set(resource) != {"source", "destination", "sha256"}
+                or not isinstance(resource["source"], str)
+                or not isinstance(resource["destination"], str)
+                or not _SHA256.fullmatch(str(resource["sha256"]))
+            ):
+                raise ReleaseError("invalid embedded resource record")
+            _validate_relative_path(resource["source"])
+            _validate_relative_path(resource["destination"])
     return document
 
 
@@ -372,7 +573,8 @@ def verify_release(release_dir: Path) -> dict[str, Any]:
 
     for relative, entry in expected.items():
         path = root.joinpath(*PurePosixPath(relative).parts)
-        actual_hash, actual_size = _hash_file(path, byte_limit=int(entry["size"]))
+        expected_size = cast(int, entry["size"])
+        actual_hash, actual_size = _hash_file(path, byte_limit=expected_size)
         if actual_size != entry["size"] or actual_hash != entry["sha256"]:
             raise ReleaseError(f"release file integrity mismatch: {relative}")
     return manifest
@@ -420,6 +622,10 @@ def main(argv: list[str] | None = None) -> int:
     create = commands.add_parser("create")
     create.add_argument("--release-dir", type=Path, required=True)
     create.add_argument("--pyinstaller-version", required=True)
+    create.add_argument(
+        "--build-command",
+        default="python scripts/release/windows_release.py create",
+    )
     verify = commands.add_parser("verify")
     verify.add_argument("--release-dir", type=Path, required=True)
     archive = commands.add_parser("archive")
@@ -428,7 +634,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "create":
-            manifest = create_release_manifest(args.release_dir, args.pyinstaller_version)
+            manifest = create_release_manifest(
+                args.release_dir,
+                args.pyinstaller_version,
+                build_command=args.build_command,
+            )
             print(f"Release manifest created: {len(manifest['files'])} files")
         elif args.command == "verify":
             manifest = verify_release(args.release_dir)
