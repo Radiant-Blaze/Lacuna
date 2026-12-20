@@ -17,3 +17,7 @@ roadmap's current status.
 The [R1 independent acceptance review](./r1-acceptance-review.md) preserves
 the clean-checkout review evidence and its recommendation. Any later
 corrections or remediation are recorded separately from the original review.
+
+The [R1 remediation report](./r1-remediation-report.md) records the follow-up
+security-test gap, schema v2 source-build provenance, reproducibility checks,
+release-security proposal, validation results, and remaining maintainer gates.
