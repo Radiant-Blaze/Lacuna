@@ -1,8 +1,8 @@
 # Lacuna Roadmap
 
 **Canonical plan and gate board**  
-**Baseline:** `0.4.0.dev0` development build  
-**Status snapshot:** 2026-12-01  
+**Baseline:** `1.0.0` release candidate
+**Status snapshot:** 2026-12-20  
 **Release status:** not publicly released
 
 This file combines milestone order, current status, task scopes, acceptance
@@ -18,16 +18,26 @@ contains product and implementation contracts plus the historical chronology.
 | v0.2 | `DONE_WITH_DEVIATIONS` | Exact bounded source bytes and structured collector error classification were recorded. |
 | v0.3 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Report navigation and deterministic output were delivered; benchmark variance is documented. |
 | v0.4 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Windows x64 package was tested on Windows 11. The development package is unsigned and executable reproducibility is not established. |
-| Repository refactor | Remediation-specific acceptance only | The remediation review accepted its scoped changes; a fresh whole-tree acceptance is not established. |
-| V05–V10 | `NOT STARTED` | Milestone gates must pass in order. |
-| Post-v1 audit | Scheduled after V10 | Read-only audit of the final v1.0 candidate. |
+| Repository refactor | Validation checks pass; independent whole-tree acceptance pending | Current validation passes tests, Ruff, Mypy without file-wide suppressions, and whitespace checks; the required independent review has not occurred. |
+| V05 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Six-state synthetic evidence matrix and Event Log regressions delivered; 49 analyzer tests passed on host and in Windows Sandbox, two golden integration tests passed, and the full host suite recorded 198 passed with 3 environmental symlink skips. See `reports/v0.5.md`. |
+| V06 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Owner confirms the live collector validation is resolved. Earlier implementation and scope reports remain historical evidence; see the resolution note in `reports/V06-live-collector-validation.md`. |
+| V07 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Bounded Task Scheduler/process correlation, duplicate/missing/malformed/limited source handling, 68 affected tests, and the 232-test host suite were recorded. Clock precision and live host coverage remain limited. See `reports/v0.7.md`. |
+| V08 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Markdown contents and HTML finding navigation delivered; 28 acceptance tests and 14 injection/navigation tests passed. Three symlink/reparse tests remain environmental skips. |
+| V09 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Host Windows 11, Python 3.11.16, packaging, performance, full-suite, and quality evidence was recorded; the Windows Sandbox guest bootstrapper and host-side evidence verification now pass. Windows 10 host, non-English guest UI, elevated, and other untested cells remain unknown. |
+| V10 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Maintainer accepted version 1.0.0 candidate evidence with Windows 10, non-English UI, symlink privilege, unsigned distribution, and executable reproducibility deviations documented. |
+| Post-v1 audit | `DONE` | Read-only audit of the final v1.0 candidate at revision 17eeb8f574e4 is documented in `reports/v1.0-final-audit.md`; no implementation changes were made. |
 
 The latest recorded remediation evidence resolved source-reason mappings,
 documented the approved `event_limit_reached` reason, and measured ingest
-coverage at 85.27%. These sub-items do not complete V05 or V06. The latest
-whole-tree gate review still records formatting and broad Mypy-suppression
-deviations and recommends holding formal whole-repository acceptance and
-public release until a fresh review is completed.
+coverage at 85.27%. These historical sub-items do not change the accepted
+V05/V06 dispositions. A follow-up
+working-tree validation on Windows 11 on 2026-12-01 recorded 186 passed and 3
+environmental symlink skips; `ruff check`, `ruff format --check`,
+`mypy src --no-incremental`, and
+`git -c core.whitespace=cr-at-eol diff --check` passed. The five
+file-wide Mypy suppressions were removed and their underlying type errors
+fixed. This is validation evidence, not an independent whole-tree acceptance;
+the fresh review remains open.
 
 ## Milestones and assignments
 
@@ -37,7 +47,8 @@ environment.
 
 ### V05 — Analysis quality
 
-**Status:** `NOT STARTED` · **Depends on:** v0.4 baseline  
+**Status:** `ACCEPTED WITH DOCUMENTED DEVIATIONS` · **Depends on:** v0.4 baseline
+
 **Goal:** Improve accuracy and explainability before adding substantial source
 coverage.
 
@@ -63,7 +74,7 @@ precision/recall from synthetic fixtures.
 
 ### V06 — Evidence sources and collection
 
-**Status:** `NOT STARTED` · **Depends on:** V05  
+**Status:** `ACCEPTED WITH DOCUMENTED DEVIATIONS` · **Depends on:** V05  
 **Goal:** Add only sources selected through an explicit value, feasibility,
 privacy, and continuity assessment.
 
@@ -96,7 +107,7 @@ configurations.
 
 ### V07 — Investigation workflow and correlation
 
-**Status:** `NOT STARTED` · **Depends on:** V06  
+**Status:** `ACCEPTED WITH DOCUMENTED DEVIATIONS` · **Depends on:** V06
 **Goal:** Relate existing provenance-bearing evidence without becoming a
 timeline viewer or claim-verification system.
 
@@ -116,7 +127,7 @@ infer intent, causality, or identity from temporal proximity alone.
 
 ### V08 — Reporting and usability
 
-**Status:** `NOT STARTED` · **Depends on:** V07  
+**Status:** `ACCEPTED WITH DOCUMENTED DEVIATIONS` · **Depends on:** V07
 **Goal:** Improve clarity and navigation based on investigator workflows.
 
 **Scope:** `src/lacuna/report/`, `src/lacuna/cli_commands/`,
@@ -135,7 +146,7 @@ determinism. No JavaScript, remote assets, network dependency, or GUI.
 
 ### V09 — Compatibility, performance, reliability, maintainability
 
-**Status:** `NOT STARTED` · **Depends on:** V08  
+**Status:** `ACCEPTED WITH DOCUMENTED DEVIATIONS` · **Depends on:** V08
 **Goal:** Establish bounded, repeatable evidence for v1.0 support claims.
 
 **Scope:** affected `src/lacuna/`, `project/tests/`, `scripts/release/`,
@@ -164,7 +175,7 @@ here.
 
 ### V10 — Stable release candidate
 
-**Status:** `NOT STARTED` · **Depends on:** V09  
+**Status:** `ACCEPTED WITH DOCUMENTED DEVIATIONS` · **Depends on:** V09
 **Goal:** Prepare `1.0.0` as a release candidate with explicit compatibility,
 support, security-response, and distribution policies.
 
@@ -215,7 +226,8 @@ after the report and await owner direction.
 - Initial v0.1 package, bundle verifier, seven parsers, analysis, reports, CLI,
   read-only collector, security tests, and release documentation.
 - B-01 through B-07 are reported fixed or delivered; B-08 remains partially
-  evidenced because Windows 10 and non-English Windows UI are unverified.
+  evidenced because non-English Windows UI is unverified. Windows 10 is
+  excluded from supported configurations.
 - Phase 1 was accepted with documented deviations after explicit owner
   waivers; the waived environments were not tested.
 - v0.2 exact-source-byte verification and structured collection-error
@@ -225,25 +237,25 @@ after the report and await owner direction.
   remediation evidence. Ingest measured 764/896 statements (85.27%).
 - The remediation-specific independent review accepted its scoped changes
   with documented deviations; this is not whole-tree acceptance.
+- V05 analysis quality was accepted with documented deviations: analyzer and
+  golden-report checks passed, the full host suite recorded 198 passed and 3
+  environmental symlink skips, and the analyzer suite passed in Windows
+  Sandbox. See `reports/v0.5.md`.
 
-### Open at this snapshot
+### Remaining owner decisions
 
-- Complete V05–V10 in order; each milestone remains `NOT STARTED`.
-- Decide whether Windows 10 and non-English Windows UI will be tested or
-  excluded from the support policy. The Phase 1 waiver does not establish
-  compatibility.
+- Windows 10 testing is removed from remaining work; Windows 10 is excluded
+  from supported configurations. Non-English Windows UI remains unverified
+  and should be excluded unless separately tested.
 - Run the three symlink/reparse tests skipped under the recorded Windows
   token on a suitable runner.
-- Resolve the repository-wide formatting deviation (20 files) and five
-  file-wide Mypy suppressions; keep whitespace checks clean.
 - Obtain a fresh full-tree acceptance review before formal repository
   acceptance or any public release.
-- Decide signing and executable reproducibility requirements at V10. The
-  current development artifact is unsigned and a second clean executable build
-  was not established.
+- Decide whether signing and executable reproducibility are required. The
+  current portable executable is unsigned and byte-for-byte reproducibility
+  has not been established.
 - Obtain explicit owner authorization before public release, publication,
   signing, or deployment.
-- Run the independent post-v1 audit only after the V10 candidate gate.
 
 ### Deferred and not currently committed
 
