@@ -30,7 +30,7 @@ test results by themselves do not establish acceptance.
 | V09 | Compatibility, performance, reliability, and bootstrap work delivered | Host and historical Sandbox evidence is recorded; Windows 10 host, non-English guest UI, elevated collection, and other untested cells remain unknown. See [V09 evidence](history/v0.9.md). | `ACCEPTED WITH DOCUMENTED DEVIATIONS` (maintainer disposition) |
 | V10 | Version 1.0.0 candidate and standalone Windows distribution implemented | Candidate report records 244 passed/3 skipped. Later release validation records 247 passed/3 skipped and Windows 11 x64 executable checks. These are different runs. See [V10 report](history/v1.0-release-candidate.md) and [portable validation](user/windows-portable.md). | `ACCEPTED WITH DOCUMENTED DEVIATIONS` (maintainer disposition) |
 | Post-v1 audit | Read-only audit completed for revision `17eeb8f574e4` | The audit report documents that revision and its checks. It does not cover later release commits or this repository reorganization. See [audit report](history/v1.0-final-audit.md). | Audit report complete for its stated revision; not a current-tree acceptance |
-| R1 remediation | Provenance metadata v2, clean-source official-build guard, and signing-policy proposal implemented; original committed release metadata remains unchanged | Current suite: 250 passed/3 symlink skips; Ruff, format, Mypy, offline wheel/sdist, committed-release verifier and checksum passed. Directory-junction alternatives passed; privileged symlink tests remain unverified. See [R1 remediation report](history/r1-remediation-report.md). | No formal R1 disposition; security verification and maintainer decisions remain open |
+| R1 remediation | Provenance metadata v2, clean-source official-build guard, and signing-policy proposal implemented; original committed release metadata remains unchanged | Full normal-token suite: 250 passed/3 environment skips; the three skipped symlink tests later passed under an elevated token. Ruff, format, Mypy, offline wheel/sdist, repeated clean PyInstaller builds, release verifiers, and checksums passed. A concurrent filesystem race remains untested. See [R1 remediation report](history/r1-remediation-report.md). | No formal R1 disposition; signing policy and historical release provenance decisions remain open |
 
 The latest recorded remediation evidence resolved source-reason mappings,
 documented the approved `event_limit_reached` reason, and measured ingest
@@ -248,13 +248,17 @@ the report is not evidence of validation for those later changes.
 - Windows 10 testing is removed from remaining work; Windows 10 is excluded
   from supported configurations. Non-English Windows UI remains unverified
   and should be excluded unless separately tested.
-- Run the three symlink/reparse tests skipped under the recorded Windows
-  token on a suitable runner.
+- Assess and, if needed, test concurrent filesystem path replacement; the
+  three static symlink/reparse tests passed under an elevated token. See the
+  [R1 remediation report](history/r1-remediation-report.md).
 - Obtain a fresh full-tree acceptance review before formal repository
   acceptance or any public release.
-- Decide whether signing and executable reproducibility are required. The
-  current portable executable is unsigned and byte-for-byte reproducibility
-  has not been established.
+- Decide whether signing is required and whether to retain the existing
+  unsigned reference release. Two clean builds were byte-identical on one
+  Windows 11 toolchain, but cross-environment reproducibility and exact source
+  provenance of the existing release remain unestablished. See the [release
+  security proposal](user/release-security.md) and [R1 remediation
+  report](history/r1-remediation-report.md).
 - Obtain explicit owner authorization before public release, publication,
   signing, or deployment.
 

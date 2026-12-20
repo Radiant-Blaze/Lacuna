@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-20  
 **Review baseline:** `c9a25e6e76103ee87212448366c962d77f14c9c8`  
-**Remediation HEAD:** `97ce298de9fbb9d756eb2e2ed863ccff67b42766`  
+**Source-build commit:** `97ce298de9fbb9d756eb2e2ed863ccff67b42766`  
 **Formal acceptance:** Not granted; maintainer decision required  
-**Final gate state:** `BLOCKED BY SECURITY VALIDATION`
+**Final gate recommendation:** `ACCEPTANCE WITH DOCUMENTED SECURITY DEVIATIONS`
 
 This report follows the independent R1 review. The original review is preserved
 at [r1-acceptance-review.md](./r1-acceptance-review.md); it was copied without
@@ -16,7 +16,7 @@ This report records later evidence separately and does not rewrite the review.
 | Original R1 finding | Current disposition |
 |---|---|
 | Existing release manifest names old revision `17eeb8f574e4` and says the source tree was dirty, without listing dirty changes. | Historical limitation preserved. The committed release manifest and binaries were not changed. New release tooling emits schema v2 provenance and refuses official builds from dirty trees. |
-| Three symlink/reparse tests skipped because the current Windows token cannot create symlinks. | Still unverified. A synthetic directory-junction alternative exercised reparse rejection, but it does not replace the three skipped tests. |
+| Three symlink/reparse tests skipped because the original standard Windows token could not create symlinks. | Resolved for the exact tests: rerun under an elevated Windows token passed all three. A synthetic directory-junction alternative also exercised reparse rejection. |
 | A clean PyInstaller build differed in executable size and ZIP hash from the committed release. | Repeated current clean-source builds were byte-identical on this runner. The older release differs because its source/package state predates the current app layout and collector state, and its historical source snapshot is unavailable. Cross-machine reproducibility is not established. |
 | Static review raised a source verification/read race. | Refined after tracing the actual parser path: ingestion parses the bounded byte buffer that it hashes against the manifest, and existing replacement/size/removal tests fail closed. Path checks and subsequent opens still are not one atomic handle operation; a concurrent filesystem race could cause an outside read before rejection. No exploit was demonstrated. |
 | Release is unsigned; checksums alone do not identify the publisher. | Signing and verification policy proposal created; it awaits maintainer approval. No certificate or signing credentials were created and nothing was signed. |
@@ -31,33 +31,31 @@ The exact tests are:
 | `project/tests/security/test_paths.py::test_symlinked_source_is_rejected_without_reading_outside_bundle` | A source symlink to a synthetic outside canary is rejected without returning the canary bytes. | `src/lacuna/security/paths.py::safe_join` raises `BundleError`; outside file contents remain unchanged. |
 | `project/tests/unit/model/test_paths.py::test_safe_join_rejects_symlink_outside_root` | Core containment rejects a file symlink escaping the bundle root. | `safe_join` raises `BundleError`; outside canary remains unchanged. |
 
-The packaging test fails creating the link with Windows `WinError 1314`,
-“A required privilege is not held by the client.” The other tests skip when
-`Path.symlink_to` cannot create links. This runner is not elevated and has no
-effective `SeCreateSymbolicLinkPrivilege`; Developer Mode is not enabled. The
-tests were not changed or weakened. Microsoft documents `SeCreateSymbolicLinkPrivilege`
-as the “Create symbolic links” right and the Win32 API's
-`SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE` option for non-elevated callers;
-the current Python calls still fail on this runner:
+On the original standard-user run, the packaging test failed creating a link
+with Windows `WinError 1314`, “A required privilege is not held by the client.”
+The other tests skipped when `Path.symlink_to` could not create links. The
+tests were not changed or weakened. Microsoft documents
+`SeCreateSymbolicLinkPrivilege` as the “Create symbolic links” right and the
+Win32 API's `SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE` option for supported
+non-elevated callers:
 [Microsoft privilege reference](https://learn.microsoft.com/en-us/windows/win32/secauthz/privilege-constants),
 [CreateSymbolicLink flags](https://learn.microsoft.com/en-us/windows/win32/api/WinBase/nf-winbase-createsymboliclinka).
 
-The owner offered to provide an elevated session, but the active execution
-token remained non-elevated during this task. No local security setting was
-changed. Windows Developer Mode or a supported CI agent may be suitable if
-the Python `Path.symlink_to` implementation uses the unprivileged-create flag;
-otherwise use a test account with the symbolic-link right or an elevated
-Windows session. The safest next validation is the exact pytest command below
-in that authorized session:
+No local security setting was changed. Windows Developer Mode or a supported
+CI agent may also work if the Python `Path.symlink_to` implementation uses the
+unprivileged-create flag. An elevated Windows PowerShell process was launched
+after the owner approved the UAC prompt; the test script verified the
+Administrator role before running. Its transcript is in ignored
+`.cache/r1-elevated-symlink-tests.log`. The exact elevated command was:
 
 ```powershell
-uv run pytest -q -rs `
+.\.venv\Scripts\python.exe -m pytest -q -rs `
   project/tests/packaging/test_windows_release.py::test_release_manifest_rejects_reparse_points `
   project/tests/security/test_paths.py::test_symlinked_source_is_rejected_without_reading_outside_bundle `
   project/tests/unit/model/test_paths.py::test_safe_join_rejects_symlink_outside_root
 ```
 
-Exact focused command and result:
+The non-elevated focused command and result were:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q -rs `
@@ -66,13 +64,13 @@ Exact focused command and result:
   project/tests/unit/model/test_paths.py::test_safe_join_rejects_symlink_outside_root
 ```
 
-`11 passed, 3 skipped in 6.12s`; the three skips above are the three link
-tests. Separately, a synthetic directory junction was created with PowerShell
-`New-Item -ItemType Junction -Path <link> -Target <outside>`. The bundle path checker and release verifier rejected the junction as a
-The bundle path checker and release verifier rejected the junction as a
-reparse point. That validates directory reparse detection on this filesystem,
-not file symlink behavior or the individual skipped assertions. Symlink,
-reparse race, and outside-canary tests therefore remain **UNVERIFIED**.
+The preceding non-elevated focused run was `11 passed, 3 skipped in 6.12s`.
+The elevated run of the three exact test nodes was **`3 passed in 0.68s`**.
+Separately, synthetic directory junctions created with PowerShell
+`New-Item -ItemType Junction -Path <link> -Target <outside>` were rejected by
+both the bundle path checker and the release verifier. Static symlink escape
+and outside-canary behavior is now covered by the elevated tests. Concurrent
+reparse/path replacement behavior remains **UNVERIFIED**.
 
 The implementation checks source components, then reads a bounded buffer and
 hashes that same buffer before parsing it. Existing tests cover replacement,
@@ -170,6 +168,7 @@ live collector, or Sandbox test was used.
 | Command | Result |
 |---|---|
 | `.\.venv\Scripts\python.exe -m pytest -q -rs` | **250 passed, 3 skipped in 40.89s** on the final code; all skips are symlink creation tests (WinError 1314 or OS lacks permission). |
+| `.\.venv\Scripts\python.exe -m pytest -q -rs project/tests/packaging/test_windows_release.py::test_release_manifest_rejects_reparse_points project/tests/security/test_paths.py::test_symlinked_source_is_rejected_without_reading_outside_bundle project/tests/unit/model/test_paths.py::test_safe_join_rejects_symlink_outside_root` under an elevated Windows PowerShell token | **3 passed in 0.68s**; administrator role was verified by the elevated runner script. |
 | `.\.venv\Scripts\python.exe -m ruff check .` | Passed: all checks passed. |
 | `.\.venv\Scripts\python.exe -m ruff format --check .` | Passed: 143 files already formatted on the final check. |
 | `.\.venv\Scripts\python.exe -m mypy src Lacuna scripts/release/windows_release.py` | Passed: no issues in 63 source files. |
@@ -187,25 +186,28 @@ live collector, or Sandbox test was used.
 | `.\release\Lacuna\Lacuna.exe version` and `--help` | Passed; version `lacuna 1.0.0`, supported commands listed. |
 | `git -c core.whitespace=cr-at-eol diff --check` | Passed before commits; CRLF-aware whitespace check. |
 
-`uv build --offline` and the current full suite ran before the last
-documentation-only report and commit; the subsequent two clean release builds
-were built from committed source and verified. The clean-source build did not
-modify `release/`; staging and generated results are under ignored `dist/` and
-`.cache/`.
+The full suite ran under the normal token and recorded three environment
+skips; the exact skipped tests then passed in the elevated run. `uv build
+--offline` ran before the last documentation-only report commit. The two clean
+release builds were built from committed source and verified. The clean-source
+build did not modify `release/`; staging and generated results are under
+ignored `dist/` and `.cache/`.
 
 ## 7. Commits and changed files
 
 - `8268c2058512d69dab67123d133f8a8a6562e8b3` — `docs: preserve R1 independent acceptance review` (original report and index).
 - `de091f65576c85e7050cf34b0ea2313e0cf55777` — `feat(release): record clean-source build provenance` (`scripts/release/windows_release.py`, PowerShell build/verifier, packaging tests).
 - `97ce298de9fbb9d756eb2e2ed863ccff67b42766` — `docs: propose release signing and verification policy` (handbook, roadmap, user doc index, policy proposal).
+- `d5a558a6361ec2f7f313a805dc20485950113341` — `docs: record R1 remediation evidence` (this report and history index).
 
 This report is a separate documentation change. The canonical release files
 and historical manifest were not edited.
 
 ## 8. Outstanding deviations and maintainer decisions
 
-1. The three symlink/reparse tests are **UNVERIFIED** until they run in an
-   appropriately privileged/configured Windows session.
+1. Concurrent filesystem replacement during path verification/open is not
+   covered by a race test. The three static symlink/reparse tests passed with
+   an elevated token.
 2. Exact source-to-binary provenance for the existing schema `/1` release
    cannot be reconstructed from available Git history or its manifest.
 3. The new schema and two matching builds improve future provenance and
@@ -219,8 +221,6 @@ and historical manifest were not edited.
 
 Maintainer decisions required:
 
-- Run/arrange the exact three link tests in an elevated or otherwise supported
-  Windows session; the task owner offered to provide an elevated session.
 - Approve or reject the proposed signing policy and choose whether the
   existing unsigned release remains the reference or a future replacement is
   prepared.
@@ -229,9 +229,9 @@ Maintainer decisions required:
 
 ## 9. Recommendation
 
-**R1 remediation recommendation: `ACCEPT WITH DOCUMENTED DEVIATIONS` only if
-the maintainer explicitly accepts the outstanding security test gap and the
-historical provenance limit.** For the requested completion gate in this
-task, the current status is **`BLOCKED BY SECURITY VALIDATION`** because the
-three link/reparse tests have not run. The signing policy is also awaiting
-maintainer approval. No new numbered milestone is started.
+**R1 remediation recommendation: `ACCEPTANCE WITH DOCUMENTED SECURITY
+DEVIATIONS`.** The three static symlink/reparse tests passed under an elevated
+token. The remaining deviations are the untested concurrent filesystem race,
+the unrecoverable provenance gap in the existing schema `/1` release, and the
+unapproved signing policy. Formal R1 acceptance remains the maintainer's
+decision. No new numbered milestone is started.
