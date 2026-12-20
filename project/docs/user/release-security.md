@@ -23,8 +23,8 @@ was built from those inputs.
   describe build inputs. They do not independently prove how a binary was
   built.
 - **Reproducibility:** Matching outputs from independent builds can support
-  source-to-artifact verification. Current PyInstaller builds are not claimed
-  byte-for-byte reproducible.
+  source-to-artifact verification. Two current-source builds matched on the
+  same Windows runner; cross-environment reproducibility is not established.
 
 ## Proposed signing workflow
 

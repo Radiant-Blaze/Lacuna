@@ -7015,8 +7015,8 @@ creating the output directory.
   Windows 10 live validation and non-English Windows UI validation were waived;
   compatibility with those configurations is not established.
 - The portable distribution is unsigned. Checksums do not prove publisher
-  identity, and byte-for-byte reproducibility of the final executable has not
-  been established.
+  identity. Two fresh current-source builds matched on one Windows 11 runner;
+  cross-environment reproducibility has not been established.
 - Reports may contain hostnames, usernames, SIDs, and paths. There is no
   automatic redaction.
 - Findings are evidence-limited heuristics. They describe source reliability
