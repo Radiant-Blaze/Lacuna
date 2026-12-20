@@ -8,3 +8,8 @@ remains authoritative for current status.
 Use the [report template](../development/report-template.md) for new evidence.
 Keep reports factual: include exact commands, observed output, skips, changed
 paths, and remaining issues.
+
+The [post-refactor baseline](./post-refactor-baseline.md) records the current
+architecture, release checks, validation results, and the recommended next
+review gate. Historical milestone records below it do not supersede the
+roadmap's current status.
