@@ -1,0 +1,4 @@
+# Synthetic evidence fixtures and the checked-in release are byte-addressed;
+# line-ending conversion would invalidate their recorded sizes and SHA-256s.
+project/tests/fixtures/** -text
+release/** -text
