@@ -13,3 +13,7 @@ The [post-refactor baseline](./post-refactor-baseline.md) records the current
 architecture, release checks, validation results, and the recommended next
 review gate. Historical milestone records below it do not supersede the
 roadmap's current status.
+
+The [R1 independent acceptance review](./r1-acceptance-review.md) preserves
+the clean-checkout review evidence and its recommendation. Any later
+corrections or remediation are recorded separately from the original review.
