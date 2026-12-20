@@ -2,4 +2,5 @@
 # line-ending conversion would invalidate their recorded sizes and SHA-256s.
 project/tests/fixtures/** -text
 project/tests/integration/golden/** -text
+src/lacuna/catalog/expectations.yaml -text
 release/** -text
