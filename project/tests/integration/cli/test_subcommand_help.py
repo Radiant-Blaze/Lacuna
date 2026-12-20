@@ -3,7 +3,7 @@ import sys
 
 import pytest
 
-from lacuna.cli import main
+from Lacuna.cli import main
 
 
 @pytest.mark.parametrize(

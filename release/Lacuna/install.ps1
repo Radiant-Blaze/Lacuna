@@ -10,6 +10,31 @@ $source = [System.IO.Path]::GetFullPath($PSScriptRoot)
 $target = [System.IO.Path]::GetFullPath($InstallDirectory)
 $parent = Split-Path -Parent $target
 
+function Send-UserPathChange {
+    if (-not ('LacunaEnvironmentChange' -as [type])) {
+        Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class LacunaEnvironmentChange {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr SendMessageTimeout(
+        IntPtr window, uint message, UIntPtr wParam, string lParam,
+        uint flags, uint timeout, out UIntPtr result);
+}
+'@
+    }
+    $result = [UIntPtr]::Zero
+    [void][LacunaEnvironmentChange]::SendMessageTimeout(
+        [IntPtr]0xffff,
+        0x001a,
+        [UIntPtr]::Zero,
+        'Environment',
+        0x0002,
+        5000,
+        [ref]$result
+    )
+}
+
 foreach ($required in @(
         'Lacuna.exe',
         'lacuna.cmd',
@@ -29,7 +54,10 @@ if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
 }
 
 $verifier = Join-Path $source 'Verify-LacunaRelease.ps1'
-$powershell = Join-Path $PSHOME 'powershell.exe'
+$powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) {
+    throw "Windows PowerShell 5.1 was not found: $powershell"
+}
 $verify = Start-Process -FilePath $powershell -ArgumentList @(
     '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
     '-File', ('"{0}"' -f $verifier),
@@ -48,13 +76,31 @@ try {
     Move-Item -LiteralPath $stage -Destination $target
 
     if (-not $SkipPathUpdate) {
-        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        $userKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+        if ($null -eq $userKey) {
+            $userKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+        }
+        if ($null -eq $userKey) {
+            throw 'Could not open the current-user environment registry key.'
+        }
+        $userPath = $userKey.GetValue(
+            'Path',
+            $null,
+            [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames
+        )
+        $pathKind = if ($null -eq $userPath) {
+            [Microsoft.Win32.RegistryValueKind]::String
+        } else {
+            $userKey.GetValueKind('Path')
+        }
         $entries = @($userPath -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         $targetKey = $target.TrimEnd('\').ToLowerInvariant()
         if (-not @($entries | Where-Object { $_.Trim().TrimEnd('\').ToLowerInvariant() -eq $targetKey }).Count) {
             $entries += $target
-            [Environment]::SetEnvironmentVariable('Path', ($entries -join ';'), 'User')
+            $userKey.SetValue('Path', ($entries -join ';'), $pathKind)
+            Send-UserPathChange
         }
+        $userKey.Dispose()
         $processEntries = @($env:Path -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         if (-not @($processEntries | Where-Object { $_.Trim().TrimEnd('\').ToLowerInvariant() -eq $targetKey }).Count) {
             $env:Path = (@($processEntries) + $target) -join ';'

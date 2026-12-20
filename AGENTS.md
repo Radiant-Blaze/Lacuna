@@ -8,8 +8,8 @@ guidance files. Do not recreate per-milestone assignment or prompt files.
 
 ## Before changing files
 
-1. Read this guide, the handbook, the roadmap, and
-   [the report template](reports/TEMPLATE.md) when a report is required.
+1. Read this guide, the handbook, the roadmap, and the
+   [report template](project/docs/development/report-template.md) when needed.
 2. Record `git status --short --untracked-files=all`, the branch, and `HEAD`.
    Preserve all existing staged, unstaged, untracked, and ignored work.
 3. Confirm the selected task's scope and its preceding gate in the roadmap.
@@ -45,7 +45,7 @@ tool, compromise verdict, or claim-verification system.
 
 | Path | Responsibility |
 |---|---|
-| `src/lacuna/cli.py`, `src/lacuna/cli_commands/` | Stable CLI and command workflows |
+| `Lacuna/` | Application initialization, CLI entry point, and command workflows |
 | `src/lacuna/model/` | Bundle and domain data structures |
 | `src/lacuna/ingest/` | Bounded source parsers |
 | `src/lacuna/analyze/`, `src/lacuna/catalog/` | Evidence assessment and expectations |
@@ -56,7 +56,10 @@ tool, compromise verdict, or claim-verification system.
 | `project/tests/` | All tests and synthetic fixtures |
 | `project/docs/handbook.md` | Product, contract, user, and contributor reference |
 | `project/docs/roadmap.md` | Canonical milestones, task scopes, status, gates, and backlog |
-| `reports/` | Report template and milestone evidence |
+| `project/docs/architecture/` | Architecture and component boundaries |
+| `project/docs/development/` | Development instructions and report template |
+| `project/docs/user/` | Installation and CLI guidance |
+| `project/docs/history/` | Historical milestone and audit evidence |
 
 Tests remain outside `src/`. Pytest discovers them under `project/tests/`;
 shared builders and synthetic bundles live under `project/tests/fixtures/`.
@@ -75,7 +78,7 @@ roadmap checks. At minimum, preserve the repository's standard checks:
 ```powershell
 uv run pytest -q
 uv run ruff check .
-uv run mypy src
+uv run mypy src Lacuna
 ```
 
 Record exact commands, outputs, skips, and environment in the required report.

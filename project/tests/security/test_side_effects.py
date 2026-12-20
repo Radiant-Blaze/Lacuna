@@ -4,7 +4,7 @@ import subprocess
 import urllib.request
 from pathlib import Path
 
-from lacuna.cli import main
+from Lacuna.cli import main
 
 
 def test_analysis_does_not_use_network_or_spawn_processes(monkeypatch, tmp_path: Path) -> None:

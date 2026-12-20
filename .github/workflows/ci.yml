@@ -20,5 +20,5 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --dev
       - run: uv run ruff check .
-      - run: uv run mypy src
+      - run: uv run mypy src Lacuna
       - run: uv run pytest -q

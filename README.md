@@ -14,7 +14,7 @@ Current release candidate: `1.0.0`; this is not yet publicly released.
 Milestone scope and status are recorded in the
 [roadmap](project/docs/roadmap.md). Windows 10 and non-English Windows UI
 compatibility have not been validated. See the
-[Windows distribution guide](docs/windows-portable.md) for standalone use.
+[Windows distribution guide](project/docs/user/windows-portable.md) for standalone use.
 
 ## Install
 
@@ -75,13 +75,13 @@ legal-admissibility claim. Do not commit real evidence or private-data hashes.
 ```powershell
 uv run pytest -q
 uv run ruff check .
-uv run mypy src
+uv run mypy src Lacuna
 ```
 
 All tests and synthetic fixtures are under [`project/tests/`](project/tests/).
 The [handbook](project/docs/handbook.md) is the consolidated reference; the
 [roadmap](project/docs/roadmap.md) is the only milestone plan, task board, and
-backlog. Milestone evidence and the report template are under [`reports/`](reports/).
+backlog. Milestone evidence is under [`project/docs/history/`](project/docs/history/); the [report template](project/docs/development/report-template.md) is under development documentation.
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).

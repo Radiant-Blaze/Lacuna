@@ -1,4 +1,4 @@
-from lacuna.cli import main
+from Lacuna.cli import main
 
 
 def test_version_subcommand_and_flag(capsys) -> None:

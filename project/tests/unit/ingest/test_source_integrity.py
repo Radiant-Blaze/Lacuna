@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from lacuna import cli
+from Lacuna import cli
 from lacuna.errors import EXIT_INVALID_BUNDLE, SourceIntegrityError
 from lacuna.ingest.orchestrator import ingest_bundle
 from lacuna.model.bundle import load_bundle
@@ -75,7 +75,7 @@ def test_cli_fails_closed_without_writing_reports_after_source_replacement(
     original = path.read_bytes()
     path.write_bytes(bytes([original[0] ^ 1]) + original[1:])
     monkeypatch.setattr(
-        "lacuna.cli_commands.analysis.load_bundle", lambda *_args, **_kwargs: bundle
+        "Lacuna.cli_commands.analysis.load_bundle", lambda *_args, **_kwargs: bundle
     )
     report_dir = tmp_path / "report-output"
 

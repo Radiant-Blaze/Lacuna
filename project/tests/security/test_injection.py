@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fixtures.builders import BundleBuilder, ChannelSpec, EventSpec
 
-from lacuna.cli import main
+from Lacuna.cli import main
 from lacuna.security.text import excerpt
 
 

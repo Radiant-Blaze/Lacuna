@@ -17,13 +17,13 @@
     },
     {
       "path": "Lacuna.exe",
-      "sha256": "028b18a83d744aeee80363bea94552e601e7e225735214d164428eee05c45fab",
-      "size": 3701865
+      "sha256": "6c99e46dd032b1062aeaca7d69fe703bf1c314a0fd7327c8d25b08e44e43c628",
+      "size": 3702889
     },
     {
       "path": "README.md",
-      "sha256": "be3c4db8de836773a2f4c8f1b70ac3ade9ff693f3a33992418a7009d438f470f",
-      "size": 4864
+      "sha256": "8750ec339a8a7d99f8846cbad185faf54dae78da88f4869441b4d78df32bcf39",
+      "size": 5596
     },
     {
       "path": "Verify-LacunaRelease.ps1",
@@ -107,7 +107,7 @@
     },
     {
       "path": "_internal/base_library.zip",
-      "sha256": "bac30a619fc729651b21695623aa12e2b7512691207cc006a86bed54e7308e0b",
+      "sha256": "c80c7a20e307b3deab120b08ff835e1a50b494379f11606cdda5a77ca8a6b22f",
       "size": 1409453
     },
     {
@@ -207,8 +207,8 @@
     },
     {
       "path": "install.ps1",
-      "sha256": "ad86d8afe8ec25f91af1fa78eca78d34abe1b607115db7170ee1c8daf892f8e5",
-      "size": 3099
+      "sha256": "647eb106d07f0cd31532888d4109abc5c933887c6e1ce386392ae471c3b65a36",
+      "size": 4627
     },
     {
       "path": "lacuna.cmd",
@@ -217,8 +217,8 @@
     },
     {
       "path": "uninstall.ps1",
-      "sha256": "51d5f2f27fa1b268d632c80d3fe0b83d71c85c4bc4c00c7f8431f4e987dc849f",
-      "size": 1428
+      "sha256": "922802ba6fd5e92992d28684d6a4c54d5a400fdcde512fa0fa17f1592c747b22",
+      "size": 2811
     }
   ],
   "product": "Lacuna",

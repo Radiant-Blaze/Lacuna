@@ -81,8 +81,7 @@ environment for hostile bundles.
 
 | Path | Purpose |
 |---|---|
-| `src/lacuna/cli.py` | Stable argparse interface and dispatch |
-| `src/lacuna/cli_commands/` | Per-command workflows |
+| `Lacuna/` | Application entry point, CLI parser, and command workflows |
 | `src/lacuna/model/` | Bundle and domain data structures |
 | `src/lacuna/ingest/` | Bounded source parsers |
 | `src/lacuna/analyze/` | Facts, expectations, findings, source trust, coverage |
@@ -92,8 +91,11 @@ environment for hostile bundles.
 | `collector/` | Read-only Windows PowerShell collector |
 | `packaging/windows/`, `scripts/release/` | Windows packaging and release tooling |
 | `project/tests/` | Unit, integration, security, performance, collector, and packaging tests |
-| `project/docs/` | This handbook and the canonical roadmap |
-| `reports/` | Report template and milestone evidence |
+| `project/docs/handbook.md`, `project/docs/roadmap.md` | Canonical product reference and milestone plan |
+| `project/docs/architecture/` | Architecture and component boundaries |
+| `project/docs/development/` | Development instructions and report template |
+| `project/docs/user/` | User installation and CLI guidance |
+| `project/docs/history/` | Historical milestone and audit evidence |
 
 Runtime dependencies are `defusedxml`, PyYAML, and Jinja2. Python `>=3.11` is
 supported by the package metadata. Platform support claims are limited to
@@ -103,7 +105,7 @@ tested configurations in the [roadmap](./roadmap.md#current-status); Windows
 ## Project navigation
 
 - [Roadmap, status, milestones, backlog, and execution rules](./roadmap.md)
-- [Report template](../../reports/TEMPLATE.md)
+- [Report template](./development/report-template.md)
 - [Security reporting policy](../../SECURITY.md)
 - [Project history](#project-history)
 - [Test suite](../tests/)
@@ -2078,7 +2080,7 @@ collector/
 
 Collector smoke tests are under `project/tests/collector/`. The handbook and
 roadmap are under `project/docs/`; milestone ownership and status are kept in
-the roadmap, and evidence reports are under `reports/`.
+the roadmap, and evidence reports are under `project/docs/history/`.
 
 ---
 
@@ -2858,7 +2860,7 @@ Do not build a plugin loader or dynamic entry-point system in v0.1.
 - Runtime deps: `defusedxml>=0.7,<1`, `PyYAML>=6,<7`, `Jinja2>=3.1,<4`.
 - Dev deps (dependency group `dev`): `pytest`, `pytest-cov`, `hypothesis`,
   `jsonschema`, `ruff`, `mypy`, `types-PyYAML`.
-- Entry point: `lacuna = "lacuna.cli:main"`.
+- Entry point: `lacuna = "Lacuna.cli:main"`.
 - Package data: `lacuna/catalog/*.yaml`, `lacuna/report/templates/*.j2`.
 - Ruff: line length 100, target `py311`, select `E,F,I,UP,B,SIM`.
 - Mypy: `python_version = "3.11"`, `disallow_untyped_defs = true`,
@@ -6977,8 +6979,8 @@ creating the output directory.
 
 | Path | Responsibility |
 |---|---|
-| `src/lacuna/cli.py` | `argparse` parser and stable command dispatch. |
-| `src/lacuna/cli_commands/` | Workflows for analyze/sources, verify, explain, catalog, and collect. |
+| `Lacuna/` | `argparse` parser, command workflows, and application startup. |
+
 | `src/lacuna/model/` | Bundle, event, fact, finding, ingest, and report data structures; bundle verification. |
 | `src/lacuna/ingest/` | Parser protocol, seven source parsers, shared decoding, and bounded ingestion. |
 | `src/lacuna/analyze/` | Facts, expectation evaluation, direct findings, integrity, coverage, source assessment, and finalization. |
@@ -6990,7 +6992,7 @@ creating the output directory.
 | `scripts/release/` | Windows build, release verification, archive, and measurement tools. |
 | `project/tests/` | Unit, CLI integration, golden, security, performance, collector, and packaging tests with synthetic fixtures. |
 | `project/docs/` | Product guidance, usage documentation, security requirements, and design contracts. |
-| `reports/` | Phase, validation, review, and release evidence. |
+| `project/docs/history/` | Phase, validation, review, and release evidence. |
 
 #### Technology and operation
 
@@ -7173,145 +7175,9 @@ Reports may contain hostnames, usernames, SIDs, paths, and short evidence excerp
 
 ### Portable Windows distribution
 
-The Lacuna `1.0.0` Windows distribution is a console application packaged
-as a self-contained folder. It includes a Python runtime, the locked runtime
-dependencies, the expectation catalog, HTML template, and collector script.
-Python is not required on the machine that runs the distribution.
+The Windows x64 one-folder application bundles Python and its runtime dependencies. Installation, PATH setup, CLI examples, integrity checks, build instructions, and limitations are maintained in the [standalone Windows user guide](./user/windows-portable.md).
 
-#### Extract and verify
-
-Obtain both the ZIP and its `.sha256` sidecar from a trusted distribution
-channel. The checksum detects an altered archive only when the expected
-checksum itself is trusted; the release is not Authenticode-signed.
-
-In PowerShell, check the archive checksum before extracting:
-
-```powershell
-$archive = '.\Lacuna-1.0.0-win-x64.zip'
-$expected = (Get-Content -LiteralPath "$archive.sha256" -Raw).Trim().Split(' ')[0]
-$sha = [System.Security.Cryptography.SHA256]::Create()
-$stream = [System.IO.File]::OpenRead($archive)
-try {
-  $actual = [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
-} finally {
-  $stream.Dispose()
-  $sha.Dispose()
-}
-if ($actual -ne $expected) { throw 'Lacuna archive checksum mismatch.' }
-```
-
-Extract the complete folder to a location you control. Do not copy just
-`Lacuna.exe`; its `_internal` runtime and resource files are required.
-
-```powershell
-Expand-Archive -LiteralPath $archive -DestinationPath 'C:\Tools\Lacuna'
-powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
-  -File 'C:\Tools\Lacuna\Lacuna\Verify-LacunaRelease.ps1' `
-  -ReleaseDirectory 'C:\Tools\Lacuna\Lacuna'
-```
-
-The verifier checks the release manifest, per-file sizes and SHA-256 digests,
-checksum inventory, path containment, reparse points, and unexpected files.
-It is a local integrity check, not a digital signature or proof of origin.
-
-#### Run
-
-Use the executable from PowerShell or Command Prompt. Quote paths containing
-spaces or non-ASCII characters:
-
-```powershell
-& 'C:\Tools\Lacuna\Lacuna\Lacuna.exe' --help
-& 'C:\Tools\Lacuna\Lacuna\Lacuna.exe' version
-& 'C:\Tools\Lacuna\Lacuna\Lacuna.exe' verify 'D:\Cases\Case 01'
-& 'C:\Tools\Lacuna\Lacuna\Lacuna.exe' analyze 'D:\Cases\Case 01' `
-  -o 'D:\Cases\Case 01\lacuna-report' `
-  --format json,md,html `
-  --now 2026-11-30T12:00:00Z
-```
-
-The analyzer works offline. Verification writes no files. Analysis writes only
-the selected reports to the explicit `-o` directory; it does not write into the
-bundle or the executable directory. The same bundle and `--now` produce
-deterministic report content.
-
-The `collect` command is Windows-only and still requires Windows PowerShell
-5.1, which is included with supported Windows versions. It exports only to its
-explicit `--out` directory. A dry run writes nothing:
-
-```powershell
-& 'C:\Tools\Lacuna\Lacuna\Lacuna.exe' collect `
-  --out 'D:\Cases\WS-01 bundle' `
-  --start 2026-11-29T00:00:00Z `
-  --end 2026-11-30T00:00:00Z `
-  --channels Security,System `
-  --dry-run
-```
-
-Run as a standard user unless the collection scope requires additional
-permissions. The executable does not require administrator privileges. A
-standard-user collector run can report inaccessible sources rather than
-silently treating them as empty.
-
-#### Read the reports
-
-- `report.json` is the machine-readable result.
-- `report.md` is a text summary suitable for review.
-- `report.html` is self-contained and intended to open offline.
-
-Read each finding with its cited evidence, alternatives, limitations, and next
-collection step. A missing event does not establish that nothing happened.
-Trust states describe the source and its limits; they are not a host-compromise
-verdict. Reports can include hostnames, usernames, SIDs, and evidence paths;
-handle them as sensitive case data.
-
-#### Common errors
-
-- **Archive checksum mismatch:** do not extract or run it. Obtain the archive
-  and expected checksum again through an authorized channel.
-- **Release verification failed:** preserve the distribution as received and
-  obtain a fresh copy. Do not patch individual executable or runtime files.
-- **Access denied or source unavailable:** the current account may not have
-  permission to read that evidence. Review the report's collection and
-  integrity state; do not infer an empty source.
-- **Path not found:** quote the complete path and verify that the whole
-  `Lacuna` folder was extracted.
-- **Windows warns about an unknown publisher:** this development distribution
-  is unsigned. Verify its checksum against a trusted expected value before
-  running it; no publisher identity is asserted.
-- **Collector command is unsupported:** run on Windows and ensure
-  `powershell.exe` is available. The packaged executable does not bundle
-  PowerShell.
-
-#### Build and limitations
-
-Build from the repository root on Windows:
-
-```powershell
-powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
-  -File .\scripts\release\build_windows.ps1
-```
-
-The default output directory is
-`dist\v1.0.0\windows\release-x64`. The build refuses a non-empty output
-directory; use a different new path below `dist` for another build.
-
-Add `-Offline` to prohibit package-index access; all pinned build wheels must
-already be available to `uv`. The build dependency group is separate from the
-runtime dependencies.
-
-This is a portable one-folder distribution, not a signed installer or a
-single-file self-extracting executable. It uses no one-file temporary
-extraction. Keep the executable and `_internal` directory together. Do not
-place the distribution where untrusted users can replace files; verify it
-before use. The analyzer makes no network requests, but Windows security
-software may inspect or quarantine an unsigned executable.
-
-Windows 11 x64 is the validated distribution target. Windows 10 live
-validation was waived; Windows 10 compatibility remains unverified. A French
-regional-culture test does not validate a non-English Windows UI. The
-distribution has no code signature, automatic updates, report redaction,
-bundle authenticity signature, or legal-admissibility claim.
-
+The package is unsigned. Its checksums provide integrity checking only when the expected checksum is trusted; they do not establish publisher identity. Windows 11 x64 is the validated distribution target. Windows 10 and non-English Windows UI compatibility remain unverified.
 ### V09 compatibility matrix
 
 The following cells are evidence-backed; all other environment combinations

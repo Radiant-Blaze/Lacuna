@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from lacuna.cli_commands import collect as collect_command
+from Lacuna.cli_commands import collect as collect_command
 from lacuna.collect import _validate_output_directory
 
 

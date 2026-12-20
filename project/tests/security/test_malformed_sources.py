@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fixtures.builders import BundleBuilder
 
-from lacuna.cli import main
+from Lacuna.cli import main
 
 
 def test_malformed_sources_are_isolated_and_analysis_finishes(tmp_path: Path, capsys) -> None:

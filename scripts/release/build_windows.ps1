@@ -112,7 +112,7 @@ try {
 
         $appDirectory = Join-Path $output 'Lacuna'
         Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination $appDirectory
-        Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\windows-portable.md') `
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'project\docs\user\windows-portable.md') `
             -Destination (Join-Path $appDirectory 'README.md')
         Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\release\Verify-LacunaRelease.ps1') `
             -Destination $appDirectory

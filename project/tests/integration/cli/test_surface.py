@@ -3,7 +3,7 @@ from pathlib import Path
 
 import jsonschema
 
-from lacuna.cli import main
+from Lacuna.cli import main
 
 
 def test_analyze_writes_all_formats_and_explain(tmp_path: Path, capsys) -> None:

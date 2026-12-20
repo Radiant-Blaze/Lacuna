@@ -1,7 +1,7 @@
 import hashlib
 from pathlib import Path
 
-from lacuna.cli import main
+from Lacuna.cli import main
 
 _CLEAN_GOLDEN_SHA256 = {
     "report.json": "d31383f9ea62b86696e92bf8719095c7c9203bbf2f5fafabd53da2c0428bea60",

@@ -30,10 +30,10 @@ packaging = [
 ]
 
 [project.scripts]
-lacuna = "lacuna.cli:main"
+lacuna = "Lacuna.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/lacuna"]
+packages = ["Lacuna", "src/lacuna"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "collector/LacunaCollect.ps1" = "lacuna/collector/LacunaCollect.ps1"
@@ -41,6 +41,7 @@ packages = ["src/lacuna"]
 [tool.hatch.build]
 include = [
   "collector/LacunaCollect.ps1",
+  "Lacuna/**/*.py",
   "src/lacuna/**/*.py",
   "src/lacuna/catalog/*.yaml",
   "src/lacuna/report/templates/*.j2",
@@ -49,6 +50,7 @@ include = [
 [tool.pytest.ini_options]
 testpaths = ["project/tests"]
 addopts = "-ra --import-mode=importlib"
+cache_dir = ".cache/pytest"
 pythonpath = ["project/tests", "scripts/release"]
 markers = [
   "windows: requires Windows",
@@ -60,6 +62,7 @@ markers = [
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+cache-dir = ".cache/ruff"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
@@ -70,4 +73,8 @@ disallow_untyped_defs = true
 warn_return_any = true
 no_implicit_optional = true
 check_untyped_defs = true
+cache_dir = ".cache/mypy"
 exclude = ["project/tests"]
+
+[tool.hypothesis]
+storage_directory = ".cache/hypothesis"

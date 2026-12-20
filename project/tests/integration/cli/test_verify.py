@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fixtures.builders import BundleBuilder
 
-from lacuna.cli import main
+from Lacuna.cli import main
 
 
 def test_verify_clean_text_and_json_output(clean_bundle: Path, capsys) -> None:

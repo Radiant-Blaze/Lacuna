@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fixtures.builders import BundleBuilder, EventSpec, FileSpec
 
-from lacuna.cli import main
+from Lacuna.cli import main
 
 
 def _peak_rss_bytes() -> int:

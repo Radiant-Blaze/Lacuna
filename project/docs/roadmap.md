@@ -12,20 +12,24 @@ contains product and implementation contracts plus the historical chronology.
 
 ## Current status
 
-| Area | Status | Evidence and limits |
-|---|---|---|
-| Phase 1 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Windows 11 elevated/standard-user collection and per-user `fr-FR` culture are recorded for tested configurations. Windows 10 and non-English Windows UI were waived, not tested. |
-| v0.2 | `DONE_WITH_DEVIATIONS` | Exact bounded source bytes and structured collector error classification were recorded. |
-| v0.3 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Report navigation and deterministic output were delivered; benchmark variance is documented. |
-| v0.4 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Windows x64 package was tested on Windows 11. The development package is unsigned and executable reproducibility is not established. |
-| Repository refactor | Validation checks pass; independent whole-tree acceptance pending | Current validation passes tests, Ruff, Mypy without file-wide suppressions, and whitespace checks; the required independent review has not occurred. |
-| V05 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Six-state synthetic evidence matrix and Event Log regressions delivered; 49 analyzer tests passed on host and in Windows Sandbox, two golden integration tests passed, and the full host suite recorded 198 passed with 3 environmental symlink skips. See `reports/v0.5.md`. |
-| V06 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Owner confirms the live collector validation is resolved. Earlier implementation and scope reports remain historical evidence; see the resolution note in `reports/V06-live-collector-validation.md`. |
-| V07 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Bounded Task Scheduler/process correlation, duplicate/missing/malformed/limited source handling, 68 affected tests, and the 232-test host suite were recorded. Clock precision and live host coverage remain limited. See `reports/v0.7.md`. |
-| V08 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Markdown contents and HTML finding navigation delivered; 28 acceptance tests and 14 injection/navigation tests passed. Three symlink/reparse tests remain environmental skips. |
-| V09 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Host Windows 11, Python 3.11.16, packaging, performance, full-suite, and quality evidence was recorded; the Windows Sandbox guest bootstrapper and host-side evidence verification now pass. Windows 10 host, non-English guest UI, elevated, and other untested cells remain unknown. |
-| V10 | `ACCEPTED WITH DOCUMENTED DEVIATIONS` | Maintainer accepted version 1.0.0 candidate evidence with Windows 10, non-English UI, symlink privilege, unsigned distribution, and executable reproducibility deviations documented. |
-| Post-v1 audit | `DONE` | Read-only audit of the final v1.0 candidate at revision 17eeb8f574e4 is documented in `reports/v1.0-final-audit.md`; no implementation changes were made. |
+Implementation, validation, and formal acceptance are separate. An accepted
+status is recorded only where the maintainer's roadmap disposition says so;
+test results by themselves do not establish acceptance.
+
+| Area | Implementation | Validation evidence | Formal disposition |
+|---|---|---|---|
+| Phase 1 | Delivered | Windows 11 elevated/standard-user collection and per-user `fr-FR` culture were recorded. Windows 10 and non-English Windows UI were waived, not tested. | `ACCEPTED WITH DOCUMENTED DEVIATIONS` |
+| v0.2 | Delivered | Exact bounded source bytes and structured collector error classification were recorded. | `DONE_WITH_DEVIATIONS` |
+| v0.3 | Delivered | Report navigation and deterministic output were delivered; benchmark variance is documented. | `ACCEPTED WITH DOCUMENTED DEVIATIONS` |
+| v0.4 | Delivered | Windows x64 package tested on Windows 11. Unsigned distribution and executable reproducibility limits remain. | `ACCEPTED WITH DOCUMENTED DEVIATIONS` |
+| Repository refactor | Remediation and current structural reorganization are implemented | Current tree: 247 passed/3 symlink skips; Ruff lint and format plus Mypy passed; offline wheel and PyInstaller builds and packaged CLI/install checks passed on Windows 11 x64. This does not replace independent whole-tree review. | Pending; no repository-wide acceptance is implied |
+| V05 | Six-state synthetic evidence matrix and Event Log regressions delivered | Historical record: 49 analyzer tests on host and Sandbox, two golden integration tests, and 198 full-suite passes with 3 symlink skips. See [V05 evidence](history/v0.5.md). | `ACCEPTED WITH DOCUMENTED DEVIATIONS` (maintainer disposition) |
+| V06 | Task Scheduler collection and bounded parsing implemented | Offline/mock validation is recorded; live collection was not run. The owner later resolved the live-validation item without adding live test evidence. See [V06 resolution](history/V06-live-collector-validation.md). | `ACCEPTED WITH DOCUMENTED DEVIATIONS` (maintainer disposition) |
+| V07 | Bounded Task Scheduler/process correlation and collection-state handling delivered | Historical record: 68 affected tests and a 232-test host suite. Clock precision and live host coverage remain limited. See [V07 evidence](history/v0.7.md). | `ACCEPTED WITH DOCUMENTED DEVIATIONS` (maintainer disposition) |
+| V08 | Markdown contents and HTML finding navigation delivered | Historical record: 28 acceptance tests, 14 injection/navigation tests, and 3 environmental symlink/reparse skips. See [V08 evidence](history/v0.8.md). | `ACCEPTED WITH DOCUMENTED DEVIATIONS` (maintainer disposition) |
+| V09 | Compatibility, performance, reliability, and bootstrap work delivered | Host and historical Sandbox evidence is recorded; Windows 10 host, non-English guest UI, elevated collection, and other untested cells remain unknown. See [V09 evidence](history/v0.9.md). | `ACCEPTED WITH DOCUMENTED DEVIATIONS` (maintainer disposition) |
+| V10 | Version 1.0.0 candidate and standalone Windows distribution implemented | Candidate report records 244 passed/3 skipped. Later release validation records 247 passed/3 skipped and Windows 11 x64 executable checks. These are different runs. See [V10 report](history/v1.0-release-candidate.md) and [portable validation](user/windows-portable.md). | `ACCEPTED WITH DOCUMENTED DEVIATIONS` (maintainer disposition) |
+| Post-v1 audit | Read-only audit completed for revision `17eeb8f574e4` | The audit report documents that revision and its checks. It does not cover later release commits or this repository reorganization. See [audit report](history/v1.0-final-audit.md). | Audit report complete for its stated revision; not a current-tree acceptance |
 
 The latest recorded remediation evidence resolved source-reason mappings,
 documented the approved `event_limit_reached` reason, and measured ingest
@@ -54,7 +58,7 @@ coverage.
 
 **Scope:** `src/lacuna/analyze/`, `src/lacuna/catalog/`,
 `project/tests/unit/analyze/`, `project/tests/fixtures/analyze/`.
-**Report:** `reports/v0.5.md`.
+**Report:** `project/docs/history/v0.5.md`.
 
 **Deliverables**
 
@@ -81,7 +85,7 @@ privacy, and continuity assessment.
 **Scope:** `src/lacuna/ingest/`, `src/lacuna/collect.py`, `collector/`,
 `project/tests/unit/ingest/`, `project/tests/fixtures/ingest/`, and
 `project/tests/collector/`.
-**Report:** `reports/v0.6.md`.
+**Report:** `project/docs/history/v0.6.md`.
 
 **Deliverables**
 
@@ -114,7 +118,7 @@ timeline viewer or claim-verification system.
 **Scope:** `src/lacuna/analyze/`; `src/lacuna/model/` only with prior contract
 approval; `project/tests/unit/analyze/`,
 `project/tests/fixtures/analyze/`, and affected integration tests.
-**Report:** `reports/v0.7.md`.
+**Report:** `project/docs/history/v0.7.md`.
 
 **Deliverables:** bounded correlations for approved investigator questions;
 provenance on every relationship; explicit clock offset/precision, missing
@@ -133,7 +137,7 @@ infer intent, causality, or identity from temporal proximity alone.
 **Scope:** `src/lacuna/report/`, `src/lacuna/cli_commands/`,
 `project/tests/unit/report/`, `project/tests/integration/cli/`, and
 `project/tests/integration/golden/`.
-**Report:** `reports/v0.8.md`.
+**Report:** `project/docs/history/v0.8.md`.
 
 **Deliverables:** a small user-prioritized improvement set; accessible,
 deterministic output; safe hostile-text handling; focused golden and regression
@@ -151,7 +155,7 @@ determinism. No JavaScript, remote assets, network dependency, or GUI.
 
 **Scope:** affected `src/lacuna/`, `project/tests/`, `scripts/release/`,
 `packaging/windows/`, and `project/docs/handbook.md`.
-**Report:** `reports/v0.9.md`.
+**Report:** `project/docs/history/v0.9.md`.
 
 **Deliverables**
 
@@ -181,7 +185,7 @@ support, security-response, and distribution policies.
 
 **Scope:** `pyproject.toml`, `uv.lock`, `README.md`, `CHANGELOG.md`,
 `SECURITY.md`, `project/docs/`, `packaging/windows/`, `scripts/release/`,
-`project/tests/packaging/`, and `reports/v1.0-release-candidate.md`.
+`project/tests/packaging/`, and `project/docs/history/v1.0-release-candidate.md`.
 
 **Deliverables:** support matrix based on V09 evidence; version consistency;
 clean build inputs; artifact inventory and checksums; explicit signing and
@@ -195,7 +199,7 @@ uv sync --dev
 uv run pytest -q
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy src
+uv run mypy src Lacuna
 uv lock --check --offline
 uv build --offline
 uv run lacuna version
@@ -208,16 +212,12 @@ publish, sign, or deploy.
 
 ### Post-v1 independent audit
 
-**Status:** scheduled after the V10 candidate gate · **Role:** read-only
-independent verifier · **Report:** `reports/v1.0-final-audit.md`.
+**Status:** completed for revision `17eeb8f574e4` · **Role:** read-only
+independent verifier · **Report:** `history/v1.0-final-audit.md`.
 
-Review the exact final source revision, product contracts, ingestion,
-provenance, analysis, CLI/report behavior, collector safety, resource bounds,
-packaging, documentation, and release evidence. Re-run the full suite and
-necessary security, determinism, performance, packaging, and documentation
-checks once. Write `reports/v1.0-final-audit.md`, including the exact revision,
-commands/results/skips, severity-ranked findings, and residual risks. Stop
-after the report and await owner direction.
+The report's scope and checks apply to its stated revision. Subsequent release
+packaging commits and this repository reorganization are outside that audit;
+the report is not evidence of validation for those later changes.
 
 ## Cumulative backlog
 
@@ -240,7 +240,7 @@ after the report and await owner direction.
 - V05 analysis quality was accepted with documented deviations: analyzer and
   golden-report checks passed, the full host suite recorded 198 passed and 3
   environmental symlink skips, and the analyzer suite passed in Windows
-  Sandbox. See `reports/v0.5.md`.
+  Sandbox. See `project/docs/history/v0.5.md`.
 
 ### Remaining owner decisions
 
@@ -278,7 +278,7 @@ APIs remain outside Lacuna's offline, read-only scope.
    Record exact commands, outputs, skips, and environment.
 5. A software failure blocks progress; fix and rerun it. An environmental
    skip remains a skip and does not prove support.
-6. Use `reports/TEMPLATE.md` for milestone reports. Do not commit, push, tag,
+6. Use `project/docs/development/report-template.md` for milestone reports. Do not commit, push, tag,
    publish, sign, or deploy without separate explicit authorization.
 
 ## Maintenance principles and research

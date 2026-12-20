@@ -16,8 +16,8 @@ datas = [
 ]
 
 a = Analysis(
-    [str(source_root / "lacuna" / "__main__.py")],
-    pathex=[str(source_root)],
+    [str(project_root / "Lacuna" / "__main__.py")],
+    pathex=[str(project_root), str(source_root)],
     binaries=[],
     datas=datas,
     hiddenimports=[],

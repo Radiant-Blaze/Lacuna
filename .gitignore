@@ -1,6 +1,7 @@
 .venv/
 dist/
 build/
+.cache/
 *.egg-info/
 __pycache__/
 .pytest_cache/
